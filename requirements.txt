@@ -1,0 +1,4 @@
+Django>=5.2
+llama-cpp-python>=0.3.0
+huggingface-hub>=0.25.0
+psutil>=6.0.0

@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+db.sqlite3
+db.sqlite3-journal
+models_cache/*.gguf
+models_cache/.cache/
+models_cache/.huggingface/
+.DS_Store
+*.log
