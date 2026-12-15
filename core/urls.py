@@ -1,0 +1,21 @@
+"""Mapeamento de URLs da aplicação core."""
+
+from django.urls import path
+
+from . import views
+
+app_name = "core"
+
+urlpatterns = [
+    path("", views.index, name="index"),
+    path("api/analisar/", views.analisar_mensagem, name="analisar_mensagem"),
+    path("api/modelo/status/", views.modelo_status, name="modelo_status"),
+    path("api/modelo/carregar/", views.carregar_modelo, name="carregar_modelo"),
+    path(
+        "api/modelo/descarregar/",
+        views.descarregar_modelo,
+        name="descarregar_modelo",
+    ),
+    path("api/historico/", views.historico_tabela, name="historico_tabela"),
+    path("api/historico/limpar/", views.limpar_historico, name="limpar_historico"),
+]

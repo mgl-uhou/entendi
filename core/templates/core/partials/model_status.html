@@ -1,0 +1,242 @@
+<div class="space-y-6">
+    {% if feedback_sucesso %}
+    <div class="bg-emerald-50 border-2 border-emerald-500 rounded-xl p-4 text-emerald-950 font-semibold" role="status">
+        {{ feedback_sucesso }}
+    </div>
+    {% endif %}
+
+    {% if feedback_erro %}
+    <div class="bg-rose-50 border-2 border-rose-500 rounded-xl p-4 text-rose-950 font-semibold" role="alert">
+        {{ feedback_erro }}
+    </div>
+    {% endif %}
+
+    <!-- Hardware e Estado na RAM -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-slate-950">Status do Modelo na RAM</h3>
+                {% if status.is_loaded %}
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-900">
+                    Carregado em RAM
+                </span>
+                {% else %}
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-200 text-slate-800">
+                    Não carregado (Sob demanda)
+                </span>
+                {% endif %}
+            </div>
+
+            {% if status.is_loaded and status.load_metrics %}
+            <dl class="grid grid-cols-2 gap-3 text-sm">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <dt class="text-slate-600 font-semibold">Modelo / Quantização</dt>
+                    <dd class="font-extrabold text-slate-950 mt-0.5">
+                        {{ status.load_metrics.model_name }} ({{ status.load_metrics.quantization }})
+                    </dd>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <dt class="text-slate-600 font-semibold">Tamanho .gguf em disco</dt>
+                    <dd class="font-extrabold text-slate-950 mt-0.5">{{ status.load_metrics.file_size_mb|floatformat:1 }} MB</dd>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <dt class="text-slate-600 font-semibold">RAM do processo (após load)</dt>
+                    <dd class="font-extrabold text-slate-950 mt-0.5">
+                        {{ status.load_metrics.ram_after_mb|floatformat:1 }} MB
+                        <span class="text-xs font-semibold text-slate-600">(Δ {{ status.load_metrics.ram_delta_mb|floatformat:1 }} MB)</span>
+                    </dd>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <dt class="text-slate-600 font-semibold">Tempo de carregamento</dt>
+                    <dd class="font-extrabold text-slate-950 mt-0.5">{{ status.load_metrics.load_time_s|floatformat:2 }} s</dd>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <dt class="text-slate-600 font-semibold">Threads / Contexto</dt>
+                    <dd class="font-extrabold text-slate-950 mt-0.5">{{ status.load_metrics.n_threads }} threads · {{ status.load_metrics.n_ctx }} ctx</dd>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <dt class="text-slate-600 font-semibold">RAM antes do load</dt>
+                    <dd class="font-extrabold text-slate-950 mt-0.5">{{ status.load_metrics.ram_before_mb|floatformat:1 }} MB</dd>
+                </div>
+            </dl>
+
+            <form hx-post="{% url 'core:descarregar_modelo' %}"
+                  hx-target="#painel-modelo"
+                  hx-swap="innerHTML">
+                {% csrf_token %}
+                <button type="submit"
+                        class="px-4 py-2.5 rounded-xl border-2 border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-900 font-bold text-sm transition-colors">
+                    Descarregar da RAM (liberar memória)
+                </button>
+            </form>
+            {% else %}
+            <p class="text-sm text-slate-700 leading-relaxed">
+                Nenhum modelo está alocado na RAM agora. Ao analisar uma mensagem no Modo Usuário,
+                o preset padrão (<strong>Qwen 3.5 4B Q4_K_M</strong>) será carregado automaticamente,
+                ou você pode pré-carregar qualquer modelo ao lado.
+            </p>
+            {% endif %}
+
+            <div class="pt-3 border-t border-slate-200 text-xs text-slate-700 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div><strong>CPU física/lógica:</strong> {{ status.hardware.cpu_physical }} / {{ status.hardware.cpu_logical }}</div>
+                <div><strong>RAM livre / total:</strong> {{ status.hardware.ram_available_gb }} / {{ status.hardware.ram_total_gb }} GB</div>
+                <div><strong>RAM atual Django:</strong> {{ status.hardware.process_ram_mb|floatformat:1 }} MB</div>
+            </div>
+        </div>
+
+        <!-- Última Inferência -->
+        <div class="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <h3 class="text-lg font-extrabold text-slate-950">Métricas da Última Inferência</h3>
+
+            {% if status.last_inference_metrics %}
+            <dl class="grid grid-cols-2 gap-3 text-sm">
+                <div class="bg-sky-50 p-3 rounded-xl border border-sky-200">
+                    <dt class="text-sky-900 font-semibold">Velocidade</dt>
+                    <dd class="text-xl font-extrabold text-sky-950 mt-0.5">
+                        {{ status.last_inference_metrics.tokens_per_second|floatformat:2 }} tok/s
+                    </dd>
+                </div>
+                <div class="bg-sky-50 p-3 rounded-xl border border-sky-200">
+                    <dt class="text-sky-900 font-semibold">Tempo de inferência</dt>
+                    <dd class="text-xl font-extrabold text-sky-950 mt-0.5">
+                        {{ status.last_inference_metrics.inference_time_s|floatformat:2 }} s
+                    </dd>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <dt class="text-slate-600 font-semibold">Tokens gerados / prompt</dt>
+                    <dd class="font-extrabold text-slate-950 mt-0.5">
+                        {{ status.last_inference_metrics.completion_tokens }} / {{ status.last_inference_metrics.prompt_tokens }}
+                    </dd>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <dt class="text-slate-600 font-semibold">RAM na inferência</dt>
+                    <dd class="font-extrabold text-slate-950 mt-0.5">
+                        {{ status.last_inference_metrics.process_ram_mb|floatformat:1 }} MB
+                    </dd>
+                </div>
+            </dl>
+            <p class="text-xs text-slate-600">
+                Executado com <strong>{{ status.last_inference_metrics.model_name }}</strong>
+                ({{ status.last_inference_metrics.quantization }}, {{ status.last_inference_metrics.n_threads }} threads).
+            </p>
+            {% else %}
+            <p class="text-sm text-slate-700 leading-relaxed">
+                Nenhuma inferência foi executada nesta sessão ainda. Analise uma mensagem no Modo Usuário para ver aqui tempo total, tokens gerados e tokens/s.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Seleção e Carregamento de Modelo / Threads -->
+    <div class="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+                <h3 class="text-lg font-extrabold text-slate-950">Trocar Modelo Qwen 3.5 e Threads de CPU</h3>
+                <p class="text-sm text-slate-600">
+                    Cache local: <code class="font-mono text-slate-800">{{ status.cache_dir }}</code>
+                </p>
+            </div>
+        </div>
+
+        <form hx-post="{% url 'core:carregar_modelo' %}"
+              hx-target="#painel-modelo"
+              hx-swap="innerHTML"
+              hx-indicator="#loading-modelo"
+              hx-disabled-elt="#btn-carregar-modelo"
+              class="space-y-5">
+            {% csrf_token %}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {% for preset in status.presets %}
+                <label class="cursor-pointer block rounded-xl border-2 p-4 transition-colors {% if preset.is_active %}border-sky-800 bg-sky-50{% else %}border-slate-200 hover:border-sky-500 bg-slate-50/50{% endif %}">
+                    <div class="flex items-start gap-3">
+                        <input type="radio"
+                               name="preset_key"
+                               value="{{ preset.key }}"
+                               {% if status.current_preset_key == preset.key %}checked{% elif not status.current_preset_key and preset.key == status.default_preset_key %}checked{% endif %}
+                               class="mt-1 h-4 w-4 text-sky-800">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <span class="font-extrabold text-slate-950 text-sm">{{ preset.name }}</span>
+                                <span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-200 text-slate-800">
+                                    {{ preset.quantization }}
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-700 mt-1">{{ preset.profile }}</p>
+                            <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
+                                <span class="px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-700 font-semibold">
+                                    RAM {{ preset.ram_estimate }}
+                                </span>
+                                {% if preset.is_cached %}
+                                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">
+                                    Em cache ({{ preset.cached_size_mb|floatformat:0 }} MB)
+                                </span>
+                                {% else %}
+                                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
+                                    Baixar HF
+                                </span>
+                                {% endif %}
+                                {% if preset.recommended %}
+                                <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-bold">
+                                    Padrão
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                <div>
+                    <label for="n_threads" class="block text-sm font-bold text-slate-800 mb-1">
+                        Threads de CPU (<code class="font-mono">n_threads</code>)
+                    </label>
+                    <input id="n_threads"
+                           name="n_threads"
+                           type="number"
+                           min="1"
+                           max="{{ status.hardware.cpu_logical }}"
+                           value="{{ status.current_n_threads }}"
+                           class="w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-base font-bold text-slate-900 focus:border-sky-800 focus:outline-none">
+                    <p class="text-xs text-slate-600 mt-1">
+                        Núcleos físicos detectados: {{ status.hardware.cpu_physical }} (lógicos: {{ status.hardware.cpu_logical }})
+                    </p>
+                </div>
+
+                <div>
+                    <label for="n_ctx" class="block text-sm font-bold text-slate-800 mb-1">
+                        Janela de contexto (<code class="font-mono">n_ctx</code>)
+                    </label>
+                    <input id="n_ctx"
+                           name="n_ctx"
+                           type="number"
+                           min="512"
+                           max="32768"
+                           step="512"
+                           value="{{ status.current_n_ctx }}"
+                           class="w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-base font-bold text-slate-900 focus:border-sky-800 focus:outline-none">
+                    <p class="text-xs text-slate-600 mt-1">Padrão recomendado: 4096 tokens</p>
+                </div>
+
+                <div>
+                    <button id="btn-carregar-modelo"
+                            type="submit"
+                            class="w-full px-5 py-3 rounded-xl bg-sky-800 hover:bg-sky-900 disabled:opacity-60 text-white font-extrabold text-base shadow-sm transition-colors">
+                        Carregar modelo na RAM
+                    </button>
+                </div>
+            </div>
+
+            <div id="loading-modelo"
+                 class="htmx-indicator items-center gap-3 p-4 rounded-xl bg-sky-50 border border-sky-300 text-sky-950"
+                 role="status">
+                <div class="w-5 h-5 rounded-full border-3 border-sky-300 border-t-sky-800 spinner-ring shrink-0"></div>
+                <span class="text-sm font-bold">
+                    Verificando cache em ./models_cache/ (baixando do Hugging Face se necessário) e alocando na RAM...
+                </span>
+            </div>
+        </form>
+    </div>
+</div>
