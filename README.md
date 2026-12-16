@@ -34,24 +34,40 @@ entendi/
 │   ├── settings.py               # Configurações Django, MODELS_CACHE_DIR, pt-br
 │   └── urls.py                   # Rotas principais e /admin/
 ├── core/
-│   ├── models.py                 # Model AnaliseHistorico (SQLite)
 │   ├── admin.py                  # Registro no Django Admin
-│   ├── views.py                  # Endpoints HTML e HTMX
+│   ├── content.py                # Exemplos de mensagens exibidos na interface
+│   ├── models.py                 # Model AnaliseHistorico (SQLite)
 │   ├── urls.py                   # Rotas do app core
-│   ├── tests.py                  # Testes unitários e de integração (com mocks)
+│   ├── views.py                  # Endpoints HTML e HTMX
 │   ├── services/
+│   │   ├── analyzer.py           # JSON Schema, prompt estrito e validação em Python
+│   │   ├── history.py            # Consultas do histórico e comparativo agregado
 │   │   ├── input_extractors.py   # Extração modular (pronto para OCR futuro)
 │   │   ├── llm.py                # Singleton LLMManager, cache HF, RAM e threads
-│   │   └── analyzer.py           # JSON Schema, prompt estrito e validação em Python
-│   └── templates/core/
-│       ├── base.html
-│       ├── index.html
-│       └── partials/
-│           ├── analysis_result.html
-│           ├── model_status.html
-│           └── history_table.html
+│   │   ├── metrics.py            # Dataclasses de métricas e coleta de hardware
+│   │   └── model_presets.py      # Catálogo de modelos GGUF e padrões
+│   ├── static/core/
+│   │   ├── css/app.css           # Estilos auxiliares (indicadores HTMX/spinner)
+│   │   └── js/
+│   │       ├── app.js            # Alternância entre Modo Usuário e Técnico
+│   │       └── index.js          # Preenchimento de exemplos e limpeza do campo
+│   ├── templates/core/
+│   │   ├── base.html
+│   │   ├── index.html
+│   │   └── partials/
+│   │       ├── analysis_result.html
+│   │       ├── model_status.html
+│   │       └── history_table.html
+│   └── tests/
+│       ├── fakes.py              # Dobles de teste reutilizáveis
+│       ├── test_analyzer.py
+│       ├── test_input_extractors.py
+│       ├── test_llm.py
+│       └── test_views.py
 ├── models_cache/                 # Pasta local para arquivos .gguf baixados
+├── pyproject.toml                # Configuração de lint/format (Ruff)
 ├── requirements.txt
+├── requirements-dev.txt
 └── manage.py
 ```
 
@@ -88,6 +104,15 @@ python manage.py runserver --noreload
 ```
 
 Acesse no navegador: `http://127.0.0.1:8000/`
+
+### Variáveis de ambiente (opcionais)
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `DJANGO_SECRET_KEY` | chave de desenvolvimento | Chave secreta do Django |
+| `DJANGO_DEBUG` | `true` | Habilita modo debug (`true`/`false`) |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Hosts permitidos, separados por vírgula |
+| `ENTENDI_N_GPU_LAYERS` | `0` | Camadas enviadas para GPU (0 = 100% CPU) |
 
 ---
 
@@ -136,4 +161,14 @@ Os testes validam extração de JSON, detecção de alucinação em passos, sing
 ```bash
 .venv/bin/python manage.py check
 .venv/bin/python manage.py test core -v 2
+```
+
+## Qualidade de Código
+
+O projeto usa [Ruff](https://docs.astral.sh/ruff/) para lint e formatação consistente (configurado em `pyproject.toml`) e `.editorconfig` para padronizar o editor:
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
 ```

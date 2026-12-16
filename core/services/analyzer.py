@@ -11,7 +11,6 @@ from typing import Any
 from .input_extractors import BaseInputExtractor, PlainTextExtractor
 from .llm import InferenceMetrics, LLMManager
 
-
 ANALYSIS_JSON_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -49,15 +48,30 @@ ANALYSIS_JSON_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
-SYSTEM_PROMPT = """Você é o assistente do Entendi, especializado em explicar mensagens, avisos e comunicados difíceis em português brasileiro simples, claro e respeitoso.
-
-REGRAS CRÍTICAS DE CONFIABILIDADE (OBRIGATÓRIAS):
-1. NUNCA invente instruções, passos, prazos, documentos, links, endereços, telefones ou recomendações que NÃO estejam explicitamente escritos no texto original enviado pelo usuário.
-2. Em "passos", inclua SOMENTE ações que o leitor realmente precisa fazer de acordo com o texto original. Se a mensagem for apenas informativa e não exigir nenhuma ação do leitor, retorne "passos": [].
-3. Para cada item em "passos", o campo "trecho_original" DEVE ser uma citação fiel (trecho exato ou quase idêntico) retirada do texto original que comprova aquela ação.
-4. Em "termos", explique de forma simples apenas palavras difíceis, termos técnicos, jurídicos, bancários ou siglas que aparecem no texto original.
-5. Em "pontos_incertos", aponte trechos ambíguos, informações incompletas (ex: prazo sem data exata, canal não especificado) ou sinais de urgência/atenção presentes no texto. Se não houver nenhum ponto incerto, retorne [].
-6. Responda ESTRITAMENTE em JSON válido conforme o esquema solicitado, sem texto extra fora do JSON."""
+SYSTEM_PROMPT = (
+    "Você é o assistente do Entendi, especializado em explicar mensagens, "
+    "avisos e comunicados difíceis em português brasileiro simples, claro e "
+    "respeitoso.\n\n"
+    "REGRAS CRÍTICAS DE CONFIABILIDADE (OBRIGATÓRIAS):\n"
+    "1. NUNCA invente instruções, passos, prazos, documentos, links, endereços, "
+    "telefones ou recomendações que NÃO estejam explicitamente escritos no "
+    "texto original enviado pelo usuário.\n"
+    '2. Em "passos", inclua SOMENTE ações que o leitor realmente precisa fazer '
+    "de acordo com o texto original. Se a mensagem for apenas informativa e não "
+    'exigir nenhuma ação do leitor, retorne "passos": [].\n'
+    '3. Para cada item em "passos", o campo "trecho_original" DEVE ser uma '
+    "citação fiel (trecho exato ou quase idêntico) retirada do texto original "
+    "que comprova aquela ação.\n"
+    '4. Em "termos", explique de forma simples apenas palavras difíceis, '
+    "termos técnicos, jurídicos, bancários ou siglas que aparecem no texto "
+    "original.\n"
+    '5. Em "pontos_incertos", aponte trechos ambíguos, informações incompletas '
+    "(ex: prazo sem data exata, canal não especificado) ou sinais de "
+    "urgência/atenção presentes no texto. Se não houver nenhum ponto incerto, "
+    "retorne [].\n"
+    "6. Responda ESTRITAMENTE em JSON válido conforme o esquema solicitado, "
+    "sem texto extra fora do JSON."
+)
 
 
 class AnalysisError(Exception):
@@ -71,9 +85,7 @@ class AnalysisParseError(AnalysisError):
 def _normalize_text(text: str) -> str:
     """Remove acentos, pontuação e espaços extras para comparação textual."""
     decomposed = unicodedata.normalize("NFKD", text)
-    without_accents = "".join(
-        ch for ch in decomposed if not unicodedata.combining(ch)
-    )
+    without_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
     lowered = without_accents.lower()
     alnum_spaced = re.sub(r"[^a-z0-9]+", " ", lowered)
     return " ".join(alnum_spaced.split())
@@ -96,21 +108,21 @@ def extract_json_payload(raw_text: str) -> dict[str, Any]:
 
     try:
         parsed = json.loads(cleaned)
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as exc:
         first_brace = cleaned.find("{")
         last_brace = cleaned.rfind("}")
         if first_brace != -1 and last_brace > first_brace:
             candidate = cleaned[first_brace : last_brace + 1]
             try:
                 parsed = json.loads(candidate)
-            except json.JSONDecodeError as exc:
+            except json.JSONDecodeError as inner_exc:
                 raise AnalysisParseError(
-                    f"Não foi possível converter a saída do modelo em JSON: {exc}"
-                ) from exc
+                    f"Não foi possível converter a saída do modelo em JSON: {inner_exc}"
+                ) from inner_exc
         else:
             raise AnalysisParseError(
                 "A saída do modelo não contém um objeto JSON válido."
-            )
+            ) from exc
 
     if not isinstance(parsed, dict):
         raise AnalysisParseError("O JSON retornado pelo modelo não é um objeto.")
@@ -133,7 +145,9 @@ def check_excerpt_grounding(excerpt: str, original_text: str) -> tuple[bool, str
         return True, "alta"
 
     excerpt_tokens = norm_excerpt.split()
-    significant_tokens = [tok for tok in excerpt_tokens if len(tok) >= 2] or excerpt_tokens
+    significant_tokens = [
+        tok for tok in excerpt_tokens if len(tok) >= 2
+    ] or excerpt_tokens
     original_token_set = set(norm_original.split())
 
     matched_tokens = sum(1 for tok in significant_tokens if tok in original_token_set)
@@ -185,9 +199,7 @@ def validate_and_enrich_analysis(
         if not acao and not trecho_original:
             continue
 
-        verificado, confianca = check_excerpt_grounding(
-            trecho_original, original_text
-        )
+        verificado, confianca = check_excerpt_grounding(trecho_original, original_text)
         if verificado:
             verified_count += 1
             aviso_validacao = ""

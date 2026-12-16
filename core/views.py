@@ -6,87 +6,20 @@ import json
 import logging
 from typing import Any
 
-from django.db.models import Avg, Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
+from .content import EXEMPLOS_MENSAGENS
 from .models import AnaliseHistorico
-from .services import AnalysisError, LLMManager, analyze_message
+from .services import (
+    AnalysisError,
+    LLMManager,
+    analyze_message,
+    build_history_context,
+)
 
 logger = logging.getLogger(__name__)
-
-
-EXEMPLOS_MENSAGENS: list[dict[str, str]] = [
-    {
-        "id": "banco",
-        "titulo": "Aviso Bancário",
-        "descricao": "Contestação de compra e prazo pelo aplicativo",
-        "texto": (
-            "BANCO CENTRAL DIGITAL - NOTIFICAÇÃO PREVENTIVA: Identificamos uma "
-            "tentativa de transação atípica via PIX no valor de R$ 1.480,00 às "
-            "21h14. Por medida de segurança, o pagamento foi retido cautelarmente "
-            "e sua autenticação de dois fatores (2FA) foi temporariamente suspensa. "
-            "Caso não reconheça a operação, acesse exclusivamente o aplicativo "
-            "oficial do banco, vá em 'Segurança > Contestar Operação' e confirme "
-            "sua identidade em até 48 horas. Não responda este SMS nem clique em "
-            "links enviados por terceiros."
-        ),
-    },
-    {
-        "id": "escola",
-        "titulo": "Comunicado Escolar",
-        "descricao": "Rematrícula com documentos e prazo na secretaria",
-        "texto": (
-            "SECRETARIA MUNICIPAL DE EDUCAÇÃO - COMUNICADO DE REMATRÍCULA 2027: "
-            "Informamos aos responsáveis que a renovação de matrícula dos alunos "
-            "do Ensino Fundamental deverá ser efetivada presencialmente na "
-            "secretaria da unidade escolar entre os dias 12 e 23 de janeiro, das "
-            "8h às 16h. É imprescindível apresentar documento oficial com foto do "
-            "responsável, comprovante de residência atualizado (últimos 90 dias) "
-            "e caderneta de vacinação da criança. O não comparecimento dentro do "
-            "prazo estipulado implicará a perda da reserva de vaga."
-        ),
-    },
-    {
-        "id": "tecnico",
-        "titulo": "Informativo Técnico",
-        "descricao": "Termos técnicos sem nenhuma ação obrigatória",
-        "texto": (
-            "AVISO DE MANUTENÇÃO PROGRAMADA: Informamos que no próximo domingo, das "
-            "02h00 às 05h00, realizaremos atualização de firmware nos servidores de "
-            "autenticação e migração de DNS da plataforma de serviços ao cidadão. "
-            "Durante essa janela, poderá ocorrer latência elevada ou indisponibilidade "
-            "intermitente de alguns endpoints. Nenhuma ação é necessária por parte "
-            "dos usuários; os serviços serão restabelecidos automaticamente após a "
-            "conclusão dos procedimentos."
-        ),
-    },
-]
-
-
-def _build_history_context() -> dict[str, Any]:
-    """Monta o contexto do histórico SQLite e do comparativo agregado."""
-    registros = list(AnaliseHistorico.objects.all()[:50])
-    comparativo = list(
-        AnaliseHistorico.objects.values(
-            "modelo_nome",
-            "quantizacao",
-            "n_threads",
-        )
-        .annotate(
-            total_execucoes=Count("id"),
-            media_tokens_s=Avg("tokens_por_segundo"),
-            media_ram_mb=Avg("ram_processo_mb"),
-            media_load_s=Avg("tempo_carregamento_s"),
-            media_inferencia_s=Avg("tempo_inferencia_s"),
-        )
-        .order_by("modelo_nome", "quantizacao", "n_threads")
-    )
-    return {
-        "historico": registros,
-        "comparativo": comparativo,
-    }
 
 
 @require_GET
@@ -96,7 +29,7 @@ def index(request: HttpRequest) -> HttpResponse:
     context: dict[str, Any] = {
         "exemplos": EXEMPLOS_MENSAGENS,
         "status": manager.get_status(),
-        **_build_history_context(),
+        **build_history_context(),
     }
     return render(request, "core/index.html", context)
 
@@ -132,7 +65,9 @@ def analisar_mensagem(request: HttpRequest) -> HttpResponse:
                 )
             },
         )
-    except Exception as exc:  # pragma: no cover - falhas inesperadas de runtime/download
+    except (
+        Exception
+    ) as exc:  # pragma: no cover - falhas inesperadas de runtime/download
         logger.exception("Falha inesperada ao analisar mensagem")
         return render(
             request,
@@ -214,7 +149,8 @@ def carregar_modelo(request: HttpRequest) -> HttpResponse:
         )
         feedback_sucesso = (
             f"Modelo {load_metrics.model_name} ({load_metrics.quantization}) {origem}. "
-            f"Load em {load_metrics.load_time_s:.2f}s com {load_metrics.n_threads} threads "
+            f"Load em {load_metrics.load_time_s:.2f}s com "
+            f"{load_metrics.n_threads} threads "
             f"(Δ RAM: {load_metrics.ram_delta_mb:+.1f} MB)."
         )
     except (ValueError, RuntimeError) as exc:
@@ -264,7 +200,7 @@ def historico_tabela(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "core/partials/history_table.html",
-        _build_history_context(),
+        build_history_context(),
     )
 
 
@@ -276,7 +212,7 @@ def limpar_historico(request: HttpRequest) -> HttpResponse:
         request,
         "core/partials/history_table.html",
         {
-            **_build_history_context(),
+            **build_history_context(),
             "feedback_historico": "Histórico de análises limpo com sucesso.",
         },
     )

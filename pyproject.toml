@@ -1,0 +1,12 @@
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+exclude = ["core/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# O formatador controla quebras de linha; strings longas (ex: prompts) são mantidas.
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"

@@ -9,6 +9,7 @@ from .analyzer import (
     extract_json_payload,
     validate_and_enrich_analysis,
 )
+from .history import build_history_context
 from .input_extractors import BaseInputExtractor, PlainTextExtractor
 from .llm import (
     DEFAULT_PRESET_KEY,
@@ -32,6 +33,7 @@ __all__ = [
     "ModelLoadMetrics",
     "PlainTextExtractor",
     "analyze_message",
+    "build_history_context",
     "check_excerpt_grounding",
     "extract_json_payload",
     "get_process_ram_mb",
