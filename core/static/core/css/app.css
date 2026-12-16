@@ -136,8 +136,8 @@ button {
 }
 
 .container {
-    width: 100%;
-    padding-inline: 16px;
+    width: min(1680px, calc(100% - 32px));
+    margin-inline: auto;
 }
 
 /* ----- Ícones ----- */
