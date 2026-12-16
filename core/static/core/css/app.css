@@ -561,9 +561,22 @@ button {
 }
 
 /* ----- Exemplos ----- */
+.examples-block {
+    margin-bottom: 14px;
+}
+
+.examples-label {
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
 .example-row {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
 }
 
@@ -571,6 +584,7 @@ button {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    width: 100%;
     padding: 9px 11px;
     border-radius: 8px;
     border: 1px solid var(--border);

@@ -25,7 +25,11 @@
                         <h2 class="section-title">Mensagem que você quer entender</h2>
                         <p class="section-subtitle">Cole o texto completo. Quanto mais contexto, melhor a explicação.</p>
                     </div>
-                    <div class="example-row" aria-label="Exemplos prontos">
+                </div>
+
+                <div class="examples-block">
+                    <p class="examples-label" id="sugestoes-label">Sugestões</p>
+                    <div class="example-row" aria-labelledby="sugestoes-label">
                         {% for ex in exemplos %}
                         <button type="button" class="example-chip" data-example-id="{{ ex.id }}" onclick="preencherExemplo('{{ ex.id }}')">
                             {% if ex.id == "banco" %}
