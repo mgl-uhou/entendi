@@ -640,7 +640,9 @@ button {
 textarea {
     width: 100%;
     min-height: 150px;
+    max-height: 280px;
     resize: vertical;
+    overflow-y: auto;
     border: 0;
     outline: none;
     padding: 14px 16px;
