@@ -23,6 +23,7 @@ class BenchmarkJob:
     job_id: str
     preset_keys: list[str]
     limite: int | None
+    case_ids: list[str] | None
     repeats: int
     total_steps: int
     previous_model: dict[str, Any]
@@ -58,13 +59,19 @@ class BenchmarkJobManager:
         limite: int | None = None,
         repeats: int = 1,
         allow_download: bool = True,
+        case_ids: Iterable[str] | None = None,
     ) -> dict[str, Any]:
         keys = [str(key).strip() for key in preset_keys if str(key).strip()]
         if not keys:
             raise ValueError(
                 "Selecione pelo menos um modelo para executar a avaliação."
             )
-        cases = select_benchmark_cases(limite=limite)
+        selected_case_ids = (
+            [str(item) for item in case_ids if str(item).strip()]
+            if case_ids is not None
+            else None
+        )
+        cases = select_benchmark_cases(case_ids=selected_case_ids, limite=limite)
         if not cases:
             raise ValueError("Nenhum caso de benchmark selecionado.")
         repetitions = max(1, int(repeats))
@@ -88,6 +95,7 @@ class BenchmarkJobManager:
                 job_id=uuid.uuid4().hex,
                 preset_keys=keys,
                 limite=limite,
+                case_ids=selected_case_ids,
                 repeats=repetitions,
                 total_steps=total_steps,
                 previous_model=previous_model,
@@ -120,6 +128,7 @@ class BenchmarkJobManager:
         try:
             result = run_benchmark(
                 preset_keys=job.preset_keys,
+                case_ids=job.case_ids,
                 limite=job.limite,
                 repeats=job.repeats,
                 allow_download=allow_download,

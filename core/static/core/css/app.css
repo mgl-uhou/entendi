@@ -1834,6 +1834,11 @@ input::placeholder {
     border-color: var(--border-strong);
 }
 
+.check-chip.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .check-chip input {
     margin-top: 3px;
     accent-color: var(--accent);

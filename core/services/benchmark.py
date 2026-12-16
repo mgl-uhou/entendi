@@ -27,6 +27,19 @@ class BenchmarkCancelled(Exception):
     """Cancelamento solicitado pelo usuário durante a avaliação."""
 
 
+# Conjunto reduzido e representativo para a execução rápida da avaliação.
+FAST_BENCHMARK_CASE_IDS: tuple[str, ...] = (
+    "banco_pix_suspeito",
+    "escola_rematricula",
+    "saude_vacinacao_infantil",
+    "governo_ipva",
+    "trabalho_holerite",
+    "golpe_sms_cartao",
+    "informativo_manutencao",
+    "condominio_regras_barulho",
+)
+
+
 @dataclass(frozen=True)
 class BenchmarkCase:
     """Um caso de teste da bateria de qualidade."""
@@ -686,6 +699,7 @@ def run_benchmark(
                     analysis_kwargs: dict[str, Any] = {
                         "llm_manager": manager,
                         "temperature": 0.15,
+                        "fast_mode": True,
                     }
                     if cancel_event is not None:
                         analysis_kwargs["cancel_event"] = cancel_event

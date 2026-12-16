@@ -192,7 +192,7 @@ class BenchmarkRunnerTests(TestCase):
     def test_run_benchmark_gera_ranking_por_qualidade_e_alucinacao(self):
         manager = FakeBenchmarkManager()
 
-        def fake_analyze(texto, llm_manager=None, temperature=0.15):
+        def fake_analyze(texto, llm_manager=None, temperature=0.15, **kwargs):
             metrics = SimpleNamespace(
                 tokens_per_second=5.0,
                 inference_time_s=1.5,

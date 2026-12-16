@@ -10,7 +10,11 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
-from core.services.analyzer import ANALYSIS_JSON_SCHEMA, analyze_message
+from core.services.analyzer import (
+    ANALYSIS_JSON_SCHEMA,
+    BENCHMARK_JSON_SCHEMA,
+    analyze_message,
+)
 from core.services.llm import (
     DEFAULT_PRESET_KEY,
     MODEL_PRESETS,
@@ -181,6 +185,33 @@ class LLMManagerTests(TestCase):
         self.assertTrue(seen_tokens)
         self.assertEqual(result["risco_golpe"], 10)
         self.assertEqual(metrics.completion_tokens, 60)
+
+    def test_analyze_message_fast_mode_uses_compact_schema_and_less_tokens(self):
+        manager = LLMManager(cache_dir=self.cache_dir)
+        cached_file = self.cache_dir / MODEL_PRESETS[DEFAULT_PRESET_KEY]["filename"]
+        cached_file.write_bytes(b"FAKE" * 512)
+        payload_json = json.dumps(
+            {
+                "resumo": "Resumo rápido.",
+                "passos": [],
+                "termos": [],
+            }
+        )
+        fake_llm = FakeLlama(response_content=payload_json)
+
+        with patch.object(manager, "_create_llama", return_value=fake_llm):
+            result, _metrics = analyze_message(
+                "Mensagem de teste.",
+                llm_manager=manager,
+                fast_mode=True,
+            )
+
+        self.assertEqual(result["resumo"], "Resumo rápido.")
+        self.assertEqual(
+            fake_llm.calls[0]["response_format"],
+            {"type": "json_object", "schema": BENCHMARK_JSON_SCHEMA},
+        )
+        self.assertEqual(fake_llm.calls[0]["max_tokens"], 288)
 
     def test_generate_chat_completion_cancel_event_aborts_before_streaming(self):
         manager = LLMManager(cache_dir=self.cache_dir)

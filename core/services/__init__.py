@@ -11,6 +11,7 @@ from .analyzer import (
 )
 from .benchmark import (
     BENCHMARK_CASES,
+    FAST_BENCHMARK_CASE_IDS,
     evaluate_benchmark_case,
     run_benchmark,
     select_benchmark_cases,
@@ -42,6 +43,7 @@ __all__ = [
     "AnalysisParseError",
     "BaseInputExtractor",
     "DEFAULT_PRESET_KEY",
+    "FAST_BENCHMARK_CASE_IDS",
     "InferenceMetrics",
     "LLMManager",
     "MODEL_PRESETS",

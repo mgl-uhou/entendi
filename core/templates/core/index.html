@@ -231,11 +231,15 @@
                 <legend>Modelos para avaliar (todos Q4_K_M)</legend>
                 <div class="check-grid">
                     {% for preset in status.presets %}
-                    <label class="check-chip">
-                        <input type="checkbox" name="preset_keys" value="{{ preset.key }}" {% if preset.key == status.selected_preset_key %}checked{% endif %}>
+                    <label class="check-chip {% if not preset.is_cached %}is-disabled{% endif %}">
+                        <input type="checkbox"
+                               name="preset_keys"
+                               value="{{ preset.key }}"
+                               {% if preset.key == benchmark_default_preset_key and preset.is_cached %}checked{% endif %}
+                               {% if not preset.is_cached %}disabled{% endif %}>
                         <span>
                             <strong>{{ preset.name }}</strong>
-                            <small>{{ preset.provider }} · {{ preset.file_size_mb|floatformat:0 }} MB {% if preset.is_cached %}· em cache{% else %}· download{% endif %}</small>
+                            <small>{{ preset.provider }} · {{ preset.file_size_mb|floatformat:0 }} MB {% if preset.is_cached %}· em cache{% else %}· baixe na aba Modelos{% endif %}</small>
                         </span>
                     </label>
                     {% endfor %}
@@ -243,9 +247,16 @@
             </fieldset>
 
             <div class="field-row">
+                <label class="field" for="benchmark_abrangencia">
+                    <span>Abrangência da avaliação</span>
+                    <select id="benchmark_abrangencia" name="abrangencia">
+                        <option value="rapida" selected>Rápida — 8 casos representativos (recomendado)</option>
+                        <option value="completa">Completa — todos os {{ benchmark_total_casos }} casos</option>
+                    </select>
+                </label>
                 <label class="field" for="benchmark_limite">
                     <span>Limitar quantidade de casos (opcional)</span>
-                    <input id="benchmark_limite" name="limite_casos" type="number" min="1" max="{{ benchmark_total_casos }}" placeholder="Todos os {{ benchmark_total_casos }} casos">
+                    <input id="benchmark_limite" name="limite_casos" type="number" min="1" max="{{ benchmark_total_casos }}" placeholder="Padrão do modo escolhido">
                 </label>
                 <label class="field" for="benchmark_repeticoes">
                     <span>Repetições por caso</span>

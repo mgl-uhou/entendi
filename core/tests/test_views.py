@@ -276,6 +276,10 @@ class ViewsAndHistoryIntegrationTests(TestCase):
                 }
             ],
         }
+        manager = LLMManager.get_instance()
+        cached_file = manager.cache_dir / MODEL_PRESETS["qwen3.5-4b-q4_k_m"]["filename"]
+        cached_file.write_bytes(b"FAKE" * 512)
+
         with patch(
             "core.services.benchmark_jobs.run_benchmark",
             return_value=resultado_mock,
@@ -293,6 +297,11 @@ class ViewsAndHistoryIntegrationTests(TestCase):
                 "core:benchmark_progress", "Ranking de qualidade e alucinação"
             )
         self.assertEqual(bench_mock.call_count, 1)
+        self.assertIsNone(bench_mock.call_args.kwargs["limite"])
+        self.assertEqual(
+            len(bench_mock.call_args.kwargs["case_ids"]),
+            8,
+        )
         self.assertIsNotNone(final)
         self.assertContains(final, "Ranking de qualidade e alucinação")
         self.assertContains(final, "Qwen 3.5 4B")
@@ -302,10 +311,20 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         self.assertEqual(execucao.total_casos, 24)
         self.assertEqual(execucao.modelos_avaliados, ["qwen3.5-4b-q4_k_m"])
 
+    def test_executar_benchmark_exige_modelo_baixado(self):
+        response = self.client.post(
+            reverse("core:executar_benchmark"),
+            {"preset_keys": ["qwen3.5-4b-q4_k_m"], "repeticoes": "1"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Baixe primeiro na aba Modelos")
+
     def test_parar_benchmark_cancela_descarta_resultado_e_restaura_modelo(self):
         started = threading.Event()
         unloaded = {"called": False}
         manager = LLMManager.get_instance()
+        cached_file = manager.cache_dir / MODEL_PRESETS["qwen3.5-4b-q4_k_m"]["filename"]
+        cached_file.write_bytes(b"FAKE" * 512)
 
         def fake_run_benchmark(**kwargs):
             on_progress = kwargs["on_progress"]

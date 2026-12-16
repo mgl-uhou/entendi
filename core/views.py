@@ -14,6 +14,8 @@ from .content import EXEMPLOS_MENSAGENS
 from .models import AnaliseHistorico, BenchmarkExecucao
 from .services import (
     BENCHMARK_CASES,
+    FAST_BENCHMARK_CASE_IDS,
+    MODEL_PRESETS,
     LLMManager,
     ModelDownloadRequiredError,
     build_history_context,
@@ -48,9 +50,17 @@ def _get_benchmark_context() -> dict[str, Any]:
 def index(request: HttpRequest) -> HttpResponse:
     """Página principal com abas de Usuário, Modelos, Histórico e Avaliação."""
     manager = LLMManager.get_instance()
+    status = manager.get_status()
+    cached_keys = [preset["key"] for preset in status["presets"] if preset["is_cached"]]
+    default_benchmark_key = (
+        status["selected_preset_key"]
+        if status["selected_is_cached"]
+        else (cached_keys[0] if cached_keys else None)
+    )
     context: dict[str, Any] = {
         "exemplos": EXEMPLOS_MENSAGENS,
-        "status": manager.get_status(),
+        "status": status,
+        "benchmark_default_preset_key": default_benchmark_key,
         "analysis_job": analysis_job_manager.snapshot(),
         "benchmark_job": benchmark_job_manager.snapshot(),
         "download_job": download_job_manager.snapshot(),
@@ -528,11 +538,52 @@ def executar_benchmark(request: HttpRequest) -> HttpResponse:
                 )
             },
         )
+    desconhecidos = [key for key in presets if key not in MODEL_PRESETS]
+    if desconhecidos:
+        return render(
+            request,
+            "core/partials/benchmark_result.html",
+            {
+                "benchmark_erro": (
+                    "Modelo(s) desconhecido(s): " + ", ".join(desconhecidos)
+                )
+            },
+        )
+    manager = LLMManager.get_instance()
+    faltando = [
+        key
+        for key in presets
+        if not (
+            (manager.cache_dir / MODEL_PRESETS[key]["filename"]).exists()
+            and (manager.cache_dir / MODEL_PRESETS[key]["filename"]).stat().st_size > 0
+        )
+    ]
+    if faltando:
+        nomes = ", ".join(MODEL_PRESETS[key]["name"] for key in faltando)
+        return render(
+            request,
+            "core/partials/benchmark_result.html",
+            {
+                "benchmark_erro": (
+                    f"Baixe primeiro na aba Modelos: {nomes}. "
+                    "A avaliação só executa modelos já baixados no cache local."
+                )
+            },
+        )
 
     try:
         limite_raw = request.POST.get("limite_casos")
         repeticoes_raw = request.POST.get("repeticoes")
-        limite = int(limite_raw) if limite_raw else None
+        abrangencia = (request.POST.get("abrangencia") or "rapida").strip()
+        if limite_raw:
+            limite = int(limite_raw)
+            case_ids = None
+        elif abrangencia == "completa":
+            limite = None
+            case_ids = None
+        else:
+            limite = None
+            case_ids = list(FAST_BENCHMARK_CASE_IDS)
         repeticoes = max(1, min(int(repeticoes_raw), 3)) if repeticoes_raw else 1
     except ValueError:
         return render(
@@ -545,8 +596,9 @@ def executar_benchmark(request: HttpRequest) -> HttpResponse:
         snap = benchmark_job_manager.start_job(
             preset_keys=presets,
             limite=limite,
+            case_ids=case_ids,
             repeats=repeticoes,
-            allow_download=True,
+            allow_download=False,
         )
     except BenchmarkJobAlreadyRunningError:
         snap = benchmark_job_manager.snapshot()

@@ -54,6 +54,55 @@ ANALYSIS_JSON_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+# Esquema e prompt enxutos usados apenas na bateria de avaliação: a pontuação
+# não usa risco_golpe nem pontos_incertos, então omiti-los acelera cada caso.
+BENCHMARK_JSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "resumo": {"type": "string"},
+        "passos": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "acao": {"type": "string"},
+                    "trecho_original": {"type": "string"},
+                },
+                "required": ["acao", "trecho_original"],
+                "additionalProperties": False,
+            },
+        },
+        "termos": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "termo": {"type": "string"},
+                    "explicacao": {"type": "string"},
+                },
+                "required": ["termo", "explicacao"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["resumo", "passos", "termos"],
+    "additionalProperties": False,
+}
+
+BENCHMARK_SYSTEM_PROMPT = (
+    "Assistente do Entendi: explique mensagens difíceis em português brasileiro "
+    "simples. REGRAS: nunca invente instruções, passos, prazos, links, telefones "
+    "ou recomendações ausentes do texto original. Em passos, liste SOMENTE ações "
+    "explícitas no texto, cada uma com trecho_original fiel e curto (até 10 "
+    "palavras); se for apenas informativo, use passos: []. Em termos, explique "
+    "com até 10 palavras apenas palavras difíceis, técnicas, jurídicas, "
+    "bancárias ou siglas presentes no texto. Seja MUITO breve: resumo até 2 "
+    "frases curtas, no máximo 3 passos e 3 termos. Responda apenas com JSON "
+    "válido no esquema pedido, sem texto fora do JSON."
+)
+
 SYSTEM_PROMPT = (
     "Assistente do Entendi: explique mensagens difíceis em português brasileiro "
     "simples e claro. REGRAS: nunca invente instruções, passos, prazos, links, "
@@ -278,14 +327,17 @@ def analyze_message(
     temperature: float = 0.15,
     cancel_event: threading.Event | None = None,
     token_callback: Callable[[int], None] | None = None,
+    fast_mode: bool = False,
 ) -> tuple[dict[str, Any], InferenceMetrics]:
     """Extrai o texto, executa a IA local com JSON Schema e valida a resposta."""
     text_extractor = extractor or PlainTextExtractor()
     original_text = text_extractor.extract_text(raw_input)
 
     manager = llm_manager or LLMManager.get_instance()
+    system_prompt = BENCHMARK_SYSTEM_PROMPT if fast_mode else SYSTEM_PROMPT
+    json_schema = BENCHMARK_JSON_SCHEMA if fast_mode else ANALYSIS_JSON_SCHEMA
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {
             "role": "user",
             "content": f'Analise esta mensagem:\n\n"""\n{original_text}\n"""',
@@ -296,10 +348,10 @@ def analyze_message(
         "messages": messages,
         "response_format": {
             "type": "json_object",
-            "schema": ANALYSIS_JSON_SCHEMA,
+            "schema": json_schema,
         },
         "temperature": temperature,
-        "max_tokens": 512,
+        "max_tokens": 288 if fast_mode else 512,
     }
     if cancel_event is not None:
         completion_kwargs["cancel_event"] = cancel_event
