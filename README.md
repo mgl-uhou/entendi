@@ -53,7 +53,7 @@ entendi/
 │   ├── static/core/
 │   │   ├── css/app.css           # Design system (temas, animações, skeleton)
 │   │   ├── icons/                # Ícones SVG (Lucide)
-│   │   ├── img/                  # Logo e ilustração (Flaticon)
+│   │   ├── img/                  # Logo (Flaticon)
 │   │   └── js/app.js             # Tema, abas, diálogos, HTMX e loading
 │   ├── templates/core/
 │   │   ├── base.html

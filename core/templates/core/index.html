@@ -3,119 +3,117 @@
 
 {% block content %}
 <section id="tab-panel-usuario" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-usuario">
-    <div class="hero-card hero-card-user">
-        <div class="hero-glow" aria-hidden="true"></div>
-        <div class="hero-content">
-            <p class="eyebrow"><span class="icon icon-sparkles" aria-hidden="true"></span> Explicação simples e sem invenções</p>
-            <h1 class="hero-title">Recebeu uma mensagem difícil? <span class="text-gradient">Cole aqui que eu explico.</span></h1>
-            <p class="hero-subtitle">
+    <div class="user-layout">
+        <aside class="user-sidebar">
+            <p class="eyebrow">Explicação simples e sem invenções</p>
+            <h1 class="side-title">Recebeu uma mensagem difícil? Cole aqui que eu explico.</h1>
+            <p class="side-text">
                 Funciona para avisos de banco, SMS, WhatsApp, comunicados da escola ou do governo.
                 Cada passo sugerido é conferido contra o texto original antes de aparecer.
             </p>
-            <div class="feature-badges">
-                <span class="feature-badge"><span class="icon icon-lock" aria-hidden="true"></span> 100% local, nada sai do seu computador</span>
-                <span class="feature-badge"><span class="icon icon-shield-check" aria-hidden="true"></span> Trechos verificados automaticamente</span>
-                <span class="feature-badge"><span class="icon icon-bot" aria-hidden="true"></span> Modelo visível e trocável a qualquer momento</span>
-            </div>
-        </div>
-        <img src="{% static 'core/img/ai-assistant.png' %}" alt="" class="hero-illustration" width="190" height="190">
-    </div>
+            <ul class="side-points">
+                <li><span class="icon icon-lock" aria-hidden="true"></span> 100% local, nada sai do seu computador</li>
+                <li><span class="icon icon-shield-check" aria-hidden="true"></span> Trechos verificados automaticamente</li>
+                <li><span class="icon icon-bot" aria-hidden="true"></span> Modelo visível e trocável a qualquer momento</li>
+            </ul>
+        </aside>
 
-    <div class="card">
-        <div class="section-head">
-            <div>
-                <h2 class="section-title">Mensagem que você quer entender</h2>
-                <p class="section-subtitle">Cole o texto completo. Quanto mais contexto, melhor a explicação.</p>
-            </div>
-            <div class="example-row" aria-label="Exemplos prontos">
-                {% for ex in exemplos %}
-                <button type="button" class="example-chip" data-example-id="{{ ex.id }}" onclick="preencherExemplo('{{ ex.id }}')">
-                    {% if ex.id == "banco" %}
-                    <span class="icon icon-banknote" aria-hidden="true"></span>
-                    {% elif ex.id == "escola" %}
-                    <span class="icon icon-graduation-cap" aria-hidden="true"></span>
-                    {% else %}
-                    <span class="icon icon-file-text" aria-hidden="true"></span>
-                    {% endif %}
-                    <span>
-                        <strong>{{ ex.titulo }}</strong>
-                        <small>{{ ex.descricao }}</small>
-                    </span>
-                </button>
-                {% endfor %}
-            </div>
-        </div>
-
-        <form id="form-analise"
-              hx-post="{% url 'core:analisar_mensagem' %}"
-              hx-target="#resultado-analise"
-              hx-swap="innerHTML"
-              hx-indicator="#loading-analise"
-              hx-disabled-elt="#btn-explicar"
-              data-skeleton-target="#resultado-analise"
-              data-skeleton-template="#tpl-skeleton-analysis"
-              class="form-stack">
-            {% csrf_token %}
-            <div class="textarea-wrap">
-                <label for="mensagem" class="sr-only">Mensagem que você quer entender</label>
-                <textarea id="mensagem"
-                          name="mensagem"
-                          rows="6"
-                          placeholder="Cole aqui o texto da mensagem, comunicado, aviso ou SMS..."
-                          aria-describedby="char-count"></textarea>
-                <div class="textarea-footer">
-                    <span id="char-count" class="char-count">0 caracteres</span>
-                    <button type="button" class="btn btn-ghost btn-sm" id="btn-limpar-mensagem" onclick="limparMensagem()">
-                        <span class="icon icon-x" aria-hidden="true"></span>
-                        Limpar
-                    </button>
-                </div>
-            </div>
-
-            <div class="form-actions">
-                <button id="btn-explicar" type="submit" class="btn btn-primary btn-xl">
-                    <span class="icon icon-sparkles" aria-hidden="true"></span>
-                    Explicar mensagem
-                </button>
-                <p class="form-hint">
-                    <span class="icon icon-info" aria-hidden="true"></span>
-                    O modelo em uso aparece no topo. Se precisar de outro, clique em “Alterar”.
-                </p>
-            </div>
-
-            <div id="loading-analise" class="loading-panel htmx-indicator" role="status" aria-live="polite">
-                <div class="loading-head">
-                    <span class="spinner" aria-hidden="true"></span>
+        <div class="user-main">
+            <div class="card">
+                <div class="section-head">
                     <div>
-                        <strong data-loading-title data-stage-messages='["Preparando o modelo local na RAM...", "Lendo e simplificando a mensagem...", "Conferindo cada trecho contra o texto original...", "Organizando o resultado em blocos..."]'>Analisando localmente com sua CPU...</strong>
-                        <span class="loading-sub" data-loading-text>Isso pode levar alguns segundos na primeira execução.</span>
+                        <h2 class="section-title">Mensagem que você quer entender</h2>
+                        <p class="section-subtitle">Cole o texto completo. Quanto mais contexto, melhor a explicação.</p>
+                    </div>
+                    <div class="example-row" aria-label="Exemplos prontos">
+                        {% for ex in exemplos %}
+                        <button type="button" class="example-chip" data-example-id="{{ ex.id }}" onclick="preencherExemplo('{{ ex.id }}')">
+                            {% if ex.id == "banco" %}
+                            <span class="icon icon-banknote" aria-hidden="true"></span>
+                            {% elif ex.id == "escola" %}
+                            <span class="icon icon-graduation-cap" aria-hidden="true"></span>
+                            {% else %}
+                            <span class="icon icon-file-text" aria-hidden="true"></span>
+                            {% endif %}
+                            <span>
+                                <strong>{{ ex.titulo }}</strong>
+                                <small>{{ ex.descricao }}</small>
+                            </span>
+                        </button>
+                        {% endfor %}
                     </div>
                 </div>
-                <div class="progress-track" aria-hidden="true"><span class="progress-bar"></span></div>
-            </div>
-        </form>
 
-        <div id="resultado-analise" class="result-area" aria-live="polite" aria-busy="false">
-            <div class="empty-state">
-                <span class="empty-icon"><span class="icon icon-message-square" aria-hidden="true"></span></span>
-                <h3>A explicação aparecerá aqui em 4 blocos fáceis de ler</h3>
-                <p>Você verá o resumo, os passos (se houver), as palavras difíceis explicadas e os pontos de atenção.</p>
+                <form id="form-analise"
+                      hx-post="{% url 'core:analisar_mensagem' %}"
+                      hx-target="#resultado-analise"
+                      hx-swap="innerHTML"
+                      hx-indicator="#loading-analise"
+                      hx-disabled-elt="#btn-explicar"
+                      data-skeleton-target="#resultado-analise"
+                      data-skeleton-template="#tpl-skeleton-analysis"
+                      class="form-stack">
+                    {% csrf_token %}
+                    <div class="textarea-wrap">
+                        <label for="mensagem" class="sr-only">Mensagem que você quer entender</label>
+                        <textarea id="mensagem"
+                                  name="mensagem"
+                                  rows="6"
+                                  placeholder="Cole aqui o texto da mensagem, comunicado, aviso ou SMS..."
+                                  aria-describedby="char-count"></textarea>
+                        <div class="textarea-footer">
+                            <span id="char-count" class="char-count">0 caracteres</span>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-limpar-mensagem" onclick="limparMensagem()">
+                                Limpar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <div id="analysis-action"
+                             class="analysis-action"
+                             hx-get="{% url 'core:analise_pronto' %}"
+                             hx-trigger="modelStatusUpdated from:body"
+                             hx-swap="innerHTML">
+                            {% include "core/partials/analysis_action.html" %}
+                        </div>
+                        <p class="form-hint">
+                            <span class="icon icon-info" aria-hidden="true"></span>
+                            O modelo em uso aparece no topo. Se precisar de outro, clique em “Alterar”.
+                        </p>
+                    </div>
+
+                    <div id="loading-analise" class="loading-panel htmx-indicator" role="status" aria-live="polite">
+                        <div class="loading-head">
+                            <span class="spinner" aria-hidden="true"></span>
+                            <div>
+                                <strong data-loading-title data-stage-messages='["Preparando o modelo local na RAM...", "Lendo e simplificando a mensagem...", "Conferindo cada trecho contra o texto original...", "Organizando o resultado em blocos..."]'>Analisando localmente com sua CPU...</strong>
+                                <span class="loading-sub" data-loading-text>Isso pode levar alguns segundos na primeira execução.</span>
+                            </div>
+                        </div>
+                        <div class="progress-track" aria-hidden="true"><span class="progress-bar"></span></div>
+                    </div>
+                </form>
+
+                <div id="resultado-analise" class="result-area" aria-live="polite" aria-busy="false">
+                    <div class="empty-state">
+                        <span class="empty-icon"><span class="icon icon-message-square" aria-hidden="true"></span></span>
+                        <h3>A explicação aparecerá aqui em 4 blocos fáceis de ler</h3>
+                        <p>Você verá o resumo, os passos (se houver), as palavras difíceis explicadas e os pontos de atenção.</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </section>
 
 <section id="tab-panel-tecnico" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-tecnico">
-    <div class="hero-card hero-card-tech">
-        <div class="hero-glow" aria-hidden="true"></div>
-        <div class="hero-content">
-            <p class="eyebrow"><span class="icon icon-cpu" aria-hidden="true"></span> Arquitetura de Computadores</p>
-            <h1 class="hero-title">Modo Técnico <span class="text-gradient">/ Arquitetura</span></h1>
-            <p class="hero-subtitle">
-                Gerencie o modelo GGUF carregado em memória, ajuste threads de CPU e acompanhe
-                RAM, tempo de carregamento e velocidade (<code>tokens/s</code>) no histórico SQLite.
-            </p>
-        </div>
+    <div class="page-header">
+        <h1>Modo Técnico / Arquitetura</h1>
+        <p>
+            Gerencie o modelo GGUF carregado em memória, ajuste threads de CPU e acompanhe
+            RAM, tempo de carregamento e velocidade (<code>tokens/s</code>) no histórico SQLite.
+        </p>
     </div>
 
     <div id="painel-modelo"
@@ -171,20 +169,16 @@
 </section>
 
 <section id="tab-panel-avaliacao" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-avaliacao">
-    <div class="hero-card hero-card-eval">
-        <div class="hero-glow" aria-hidden="true"></div>
-        <div class="hero-content">
-            <p class="eyebrow"><span class="icon icon-bar-chart-3" aria-hidden="true"></span> Qualidade e alucinação</p>
-            <h1 class="hero-title">Avaliação <span class="text-gradient">de modelos Q4_K_M</span></h1>
-            <p class="hero-subtitle">
-                Bateria com <strong>{{ benchmark_total_casos }} casos</strong> em português brasileiro para medir alucinação,
-                aderência ao texto original, resumo, passos, termos e velocidade. Todos os modelos têm a mesma quantização.
-            </p>
-            <div class="feature-badges">
-                {% for categoria in benchmark_categorias %}
-                <span class="feature-badge">{{ categoria }}</span>
-                {% endfor %}
-            </div>
+    <div class="page-header">
+        <h1>Avaliação de modelos Q4_K_M</h1>
+        <p>
+            Bateria com <strong>{{ benchmark_total_casos }} casos</strong> em português brasileiro para medir alucinação,
+            aderência ao texto original, resumo, passos, termos e velocidade. Todos os modelos têm a mesma quantização.
+        </p>
+        <div class="feature-badges">
+            {% for categoria in benchmark_categorias %}
+            <span class="feature-badge">{{ categoria }}</span>
+            {% endfor %}
         </div>
     </div>
 
@@ -238,7 +232,6 @@
                 </label>
                 <div class="field field-end">
                     <button id="btn-executar-benchmark" type="submit" class="btn btn-primary btn-lg">
-                        <span class="icon icon-play" aria-hidden="true"></span>
                         Executar bateria de testes
                     </button>
                 </div>

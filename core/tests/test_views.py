@@ -46,6 +46,8 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         self.assertContains(
             response, 'data-confirm-title="Permitir busca por modelos no computador?"'
         )
+        self.assertContains(response, 'aria-describedby="model-not-ready-note"')
+        self.assertContains(response, "Selecione um modelo no topo (botão “Alterar”)")
 
     def test_modelo_header_partial(self):
         response = self.client.get(reverse("core:modelo_header"))
@@ -53,6 +55,30 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         self.assertContains(response, "Qwen 3.5 4B")
         self.assertContains(response, "Q4_K_M")
         self.assertContains(response, "download necessário")
+
+    def test_analysis_action_desabilitado_sem_modelo_e_habilitado_com_modelo(self):
+        sem_modelo = self.client.get(reverse("core:analise_pronto"))
+        self.assertEqual(sem_modelo.status_code, 200)
+        self.assertContains(sem_modelo, "disabled")
+        self.assertContains(sem_modelo, "Selecione um modelo no topo")
+
+        manager = LLMManager.get_instance()
+        cached_file = manager.cache_dir / "Qwen3.5-4B-Q4_K_M.gguf"
+        cached_file.write_bytes(b"FAKE" * 512)
+        with patch.object(
+            manager,
+            "_create_llama",
+            return_value=FakeLlama(response_content="{}"),
+        ):
+            self.client.post(
+                reverse("core:carregar_modelo"),
+                {"preset_key": "qwen3.5-4b-q4_k_m"},
+            )
+
+        com_modelo = self.client.get(reverse("core:analise_pronto"))
+        self.assertEqual(com_modelo.status_code, 200)
+        self.assertNotContains(com_modelo, "disabled")
+        self.assertNotContains(com_modelo, "Selecione um modelo no topo")
 
     def test_analisar_mensagem_sem_modelo_em_cache_nao_baixa_sozinho(self):
         response = self.client.post(

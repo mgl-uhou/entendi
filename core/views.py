@@ -65,6 +65,17 @@ def modelo_header(request: HttpRequest) -> HttpResponse:
     )
 
 
+@require_GET
+def analise_pronto(request: HttpRequest) -> HttpResponse:
+    """Retorna o botão de análise habilitado apenas quando há modelo carregado."""
+    manager = LLMManager.get_instance()
+    return render(
+        request,
+        "core/partials/analysis_action.html",
+        {"status": manager.get_status()},
+    )
+
+
 @require_POST
 def analisar_mensagem(request: HttpRequest) -> HttpResponse:
     """Analisa a mensagem colada usando o LLM local e persiste no SQLite."""

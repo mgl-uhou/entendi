@@ -1,0 +1,12 @@
+<button id="btn-explicar"
+        type="submit"
+        class="btn btn-primary btn-lg"
+        {% if not status.is_loaded %}disabled aria-describedby="model-not-ready-note"{% endif %}>
+    Explicar mensagem
+</button>
+{% if not status.is_loaded %}
+<p id="model-not-ready-note" class="model-not-ready">
+    Selecione um modelo no topo (botão “Alterar”) e carregue-o antes de explicar.
+    <button type="button" class="link-btn" data-open-model-dialog>Selecionar modelo</button>
+</p>
+{% endif %}

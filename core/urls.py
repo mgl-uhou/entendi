@@ -9,6 +9,7 @@ app_name = "core"
 urlpatterns = [
     path("", views.index, name="index"),
     path("api/analisar/", views.analisar_mensagem, name="analisar_mensagem"),
+    path("api/analise/pronto/", views.analise_pronto, name="analise_pronto"),
     path("api/modelo/status/", views.modelo_status, name="modelo_status"),
     path("api/modelo/header/", views.modelo_header, name="modelo_header"),
     path("api/modelo/carregar/", views.carregar_modelo, name="carregar_modelo"),
