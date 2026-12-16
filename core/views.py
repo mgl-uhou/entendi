@@ -1,4 +1,4 @@
-"""Views Django + HTMX para o Entendi (Modo Usuário, Técnico e Avaliação)."""
+"""Views Django + HTMX para o Entendi (Usuário, Modelos, Histórico e Avaliação)."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def _get_benchmark_context() -> dict[str, Any]:
 
 @require_GET
 def index(request: HttpRequest) -> HttpResponse:
-    """Página principal com abas de Usuário, Técnico / Arquitetura e Avaliação."""
+    """Página principal com abas de Usuário, Modelos, Histórico e Avaliação."""
     manager = LLMManager.get_instance()
     context: dict[str, Any] = {
         "exemplos": EXEMPLOS_MENSAGENS,
@@ -123,7 +123,7 @@ def analisar_mensagem(request: HttpRequest) -> HttpResponse:
             {
                 "erro": (
                     "Ocorreu um erro ao carregar ou executar o modelo local. "
-                    f"Verifique o Modo Técnico e tente novamente. Detalhe: {exc}"
+                    f"Verifique a aba Modelos e tente novamente. Detalhe: {exc}"
                 )
             },
         )

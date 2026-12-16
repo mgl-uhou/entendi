@@ -2,7 +2,7 @@
 
 O **Entendi** é uma aplicação web local desenvolvida para ajudar pessoas com dificuldade de compreensão digital a entender mensagens, instruções e avisos recebidos por SMS, WhatsApp, bancos, escolas ou órgãos públicos — rodando **100% localmente na CPU** com modelos **GGUF Q4_K_M** via `llama-cpp-python`.
 
-Além da interface acessível voltada ao usuário final (**Modo Usuário**), o projeto foi construído no contexto da disciplina de **Arquitetura de Computadores** com um **Modo Técnico / Arquitetura** dedicado a medir e comparar o impacto de diferentes tamanhos de modelo, quantizações e threads de CPU sobre RAM, tempo de carregamento e velocidade de geração (`tokens/s`).
+Além da interface acessível voltada ao usuário final (**Modo Usuário**), o projeto foi construído no contexto da disciplina de **Arquitetura de Computadores** com abas dedicadas a **Modelos**, **Histórico** e **Avaliação**, medindo e comparando o impacto de diferentes tamanhos de modelo e threads de CPU sobre RAM, tempo de carregamento e velocidade de geração (`tokens/s`).
 
 ---
 
@@ -142,12 +142,13 @@ Para adicionar novos modelos, inclua uma nova entrada em `MODEL_PRESETS` informa
 
 ---
 
-## Roteiro para Apresentação (Modo Técnico / Arquitetura)
+## Roteiro para Apresentação (Modelos, Histórico e Avaliação)
 
-1. Abra a aba **Modo Usuário** e clique em um dos **3 exemplos prontos** (ex: *Aviso Bancário* ou *Informativo Técnico*) para demonstrar a explicação em 4 cards, a verificação de trechos e o caso `passos: []` em textos meramente informativos.
-2. Alterne para a aba **Modo Técnico / Arquitetura** para visualizar:
+1. Abra a aba **Usuário** e clique em um dos **3 exemplos prontos** (ex: *Aviso Bancário* ou *Informativo Técnico*) para demonstrar a explicação em 4 cards, a verificação de trechos e o caso `passos: []` em textos meramente informativos.
+2. Alterne para a aba **Modelos** para visualizar:
    - Núcleos físicos/lógicos detectados, RAM livre/total do sistema e RAM do processo Django.
    - Status do modelo carregado na RAM (tamanho `.gguf` em disco, RAM antes/depois do load, tempo de carregamento, `n_threads` e `n_ctx`).
+3. Abra a aba **Histórico** para comparar as execuções salvas no SQLite.
 3. **Experimento 1 — Impacto do tamanho do modelo (`0.8B` vs `4B` vs `9B`):**
    - Abra a aba **Modelos**, escolha `Qwen 3.5 0.8B (Q4_K_M)` e confirme em **Carregar modelo selecionado**. Observe o descarregamento explícito (`del` + `gc.collect()`) do modelo anterior e o novo uso de RAM.
    - Execute uma análise no Modo Usuário e repita com `4B` e `9B`.

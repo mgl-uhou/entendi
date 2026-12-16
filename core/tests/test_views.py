@@ -32,7 +32,7 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Usuário")
         self.assertContains(response, "Modelos")
-        self.assertContains(response, "Técnico")
+        self.assertContains(response, "Histórico")
         self.assertContains(response, "Avaliação")
         self.assertContains(response, "Aviso Bancário")
         self.assertContains(response, "Sugestões")

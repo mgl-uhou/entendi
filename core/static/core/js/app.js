@@ -80,7 +80,7 @@
 
     if (window.location.hash) {
         const initial = window.location.hash.replace("#", "");
-        if (["usuario", "modelos", "tecnico", "avaliacao"].includes(initial)) {
+        if (["usuario", "modelos", "historico", "avaliacao"].includes(initial)) {
             activateTab(initial, false);
         }
     }
