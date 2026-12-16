@@ -78,7 +78,9 @@
                              class="analysis-action"
                              hx-get="{% url 'core:analise_pronto' %}"
                              hx-trigger="modelStatusUpdated from:body"
-                             hx-swap="innerHTML">
+                             hx-target="this"
+                             hx-swap="innerHTML"
+                             hx-disinherit="*">
                             {% include "core/partials/analysis_action.html" %}
                         </div>
                     </div>

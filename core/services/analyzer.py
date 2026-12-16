@@ -17,6 +17,7 @@ ANALYSIS_JSON_SCHEMA: dict[str, Any] = {
         "resumo": {"type": "string"},
         "passos": {
             "type": "array",
+            "maxItems": 4,
             "items": {
                 "type": "object",
                 "properties": {
@@ -29,6 +30,7 @@ ANALYSIS_JSON_SCHEMA: dict[str, Any] = {
         },
         "termos": {
             "type": "array",
+            "maxItems": 4,
             "items": {
                 "type": "object",
                 "properties": {
@@ -41,6 +43,7 @@ ANALYSIS_JSON_SCHEMA: dict[str, Any] = {
         },
         "pontos_incertos": {
             "type": "array",
+            "maxItems": 3,
             "items": {"type": "string"},
         },
     },
@@ -49,28 +52,17 @@ ANALYSIS_JSON_SCHEMA: dict[str, Any] = {
 }
 
 SYSTEM_PROMPT = (
-    "Você é o assistente do Entendi, especializado em explicar mensagens, "
-    "avisos e comunicados difíceis em português brasileiro simples, claro e "
-    "respeitoso.\n\n"
-    "REGRAS CRÍTICAS DE CONFIABILIDADE (OBRIGATÓRIAS):\n"
-    "1. NUNCA invente instruções, passos, prazos, documentos, links, endereços, "
-    "telefones ou recomendações que NÃO estejam explicitamente escritos no "
-    "texto original enviado pelo usuário.\n"
-    '2. Em "passos", inclua SOMENTE ações que o leitor realmente precisa fazer '
-    "de acordo com o texto original. Se a mensagem for apenas informativa e não "
-    'exigir nenhuma ação do leitor, retorne "passos": [].\n'
-    '3. Para cada item em "passos", o campo "trecho_original" DEVE ser uma '
-    "citação fiel (trecho exato ou quase idêntico) retirada do texto original "
-    "que comprova aquela ação.\n"
-    '4. Em "termos", explique de forma simples apenas palavras difíceis, '
-    "termos técnicos, jurídicos, bancários ou siglas que aparecem no texto "
-    "original.\n"
-    '5. Em "pontos_incertos", aponte trechos ambíguos, informações incompletas '
-    "(ex: prazo sem data exata, canal não especificado) ou sinais de "
-    "urgência/atenção presentes no texto. Se não houver nenhum ponto incerto, "
-    "retorne [].\n"
-    "6. Responda ESTRITAMENTE em JSON válido conforme o esquema solicitado, "
-    "sem texto extra fora do JSON."
+    "Assistente do Entendi: explique mensagens difíceis em português brasileiro "
+    "simples e claro. REGRAS: nunca invente instruções, passos, prazos, links, "
+    "telefones ou recomendações ausentes do texto original. Em passos, liste "
+    "SOMENTE ações explícitas no texto, cada uma com trecho_original fiel e "
+    "curto (até 12 palavras); se for apenas informativo, use passos: []. Em "
+    "termos, explique com uma frase apenas palavras difíceis, técnicas, "
+    "jurídicas, bancárias ou siglas presentes no texto. Em pontos_incertos, "
+    "aponte ambiguidades, dados faltantes ou urgência; se não houver, use []. "
+    "Seja breve: resumo até 2 frases, no máximo 4 passos, 4 termos e 3 pontos "
+    "incertos. Responda apenas com JSON válido no esquema pedido, sem texto "
+    "fora do JSON."
 )
 
 
@@ -272,11 +264,7 @@ def analyze_message(
         {"role": "system", "content": SYSTEM_PROMPT},
         {
             "role": "user",
-            "content": (
-                "Analise a mensagem abaixo seguindo rigorosamente as regras e o "
-                "esquema JSON:\n\n"
-                f'"""\n{original_text}\n"""'
-            ),
+            "content": f'Analise esta mensagem:\n\n"""\n{original_text}\n"""',
         },
     ]
 
@@ -287,7 +275,7 @@ def analyze_message(
             "schema": ANALYSIS_JSON_SCHEMA,
         },
         temperature=temperature,
-        max_tokens=1024,
+        max_tokens=512,
     )
 
     parsed_json = extract_json_payload(raw_output)

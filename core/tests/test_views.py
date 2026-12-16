@@ -11,7 +11,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from core.models import AnaliseHistorico, BenchmarkExecucao
-from core.services.llm import DEFAULT_PRESET_KEY, LLMManager
+from core.services.llm import DEFAULT_PRESET_KEY, MODEL_PRESETS, LLMManager
 from core.tests.fakes import FakeLlama
 
 
@@ -45,6 +45,8 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         self.assertNotContains(response, "Selecione um modelo no topo")
         self.assertContains(response, 'id="tpl-skeleton-analysis"')
         self.assertContains(response, "data-open-models-tab")
+        self.assertEqual(response.content.decode().count("Selecionar modelo"), 1)
+        self.assertEqual(response.content.decode().count("Explicar mensagem"), 1)
         self.assertContains(
             response, 'data-confirm-title="Carregar este modelo na RAM?"'
         )
@@ -83,7 +85,9 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         com_modelo = self.client.get(reverse("core:analise_pronto"))
         self.assertEqual(com_modelo.status_code, 200)
         self.assertNotContains(com_modelo, "disabled")
-        self.assertIn("Selecionar modelo", com_modelo.content.decode())
+        self.assertContains(com_modelo, "Qwen 3.5 4B")
+        self.assertContains(com_modelo, "Trocar modelo")
+        self.assertNotContains(com_modelo, "Selecionar modelo")
 
     def test_analisar_mensagem_sem_modelo_em_cache_nao_baixa_sozinho(self):
         response = self.client.post(
@@ -105,7 +109,7 @@ class ViewsAndHistoryIntegrationTests(TestCase):
 
     def test_analisar_mensagem_persists_sqlite_history(self):
         manager = LLMManager.get_instance()
-        cached_file = manager.cache_dir / "Qwen3.5-4B-Q4_K_M.gguf"
+        cached_file = manager.cache_dir / MODEL_PRESETS[DEFAULT_PRESET_KEY]["filename"]
         cached_file.write_bytes(b"FAKE" * 512)
 
         payload_json = json.dumps(
@@ -150,7 +154,7 @@ class ViewsAndHistoryIntegrationTests(TestCase):
 
         hist_resp = self.client.get(reverse("core:historico_tabela"))
         self.assertEqual(hist_resp.status_code, 200)
-        self.assertContains(hist_resp, "Qwen 3.5 4B")
+        self.assertContains(hist_resp, MODEL_PRESETS[DEFAULT_PRESET_KEY]["name"])
 
         clear_resp = self.client.post(reverse("core:limpar_historico"))
         self.assertEqual(clear_resp.status_code, 200)

@@ -114,7 +114,7 @@ class LLMManagerTests(TestCase):
 
     def test_analyze_message_uses_json_schema_and_calculates_tokens_per_sec(self):
         manager = LLMManager(cache_dir=self.cache_dir)
-        cached_file = self.cache_dir / "Qwen3.5-4B-Q4_K_M.gguf"
+        cached_file = self.cache_dir / MODEL_PRESETS[DEFAULT_PRESET_KEY]["filename"]
         cached_file.write_bytes(b"FAKE" * 512)
 
         payload_json = json.dumps(

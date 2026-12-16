@@ -2246,6 +2246,24 @@ input::placeholder {
     gap: 8px;
 }
 
+.analysis-model-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: var(--success-soft);
+    color: var(--success);
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.analysis-model-tag .icon {
+    width: 1.1em;
+    height: 1.1em;
+}
+
 .current-model-card {
     padding: 14px;
 }

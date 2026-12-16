@@ -129,8 +129,8 @@ Todos os modelos do catálogo usam a **mesma quantização (`Q4_K_M`)** para per
 | Preset | Provedor | Params | Arquivo | Perfil |
 | --- | --- | --- | --- | --- |
 | `qwen3.5-0.8b-q4_k_m` | Qwen (Alibaba) | 0.8B | 508 MB | Ultra leve — ideal para baixa RAM ou testes rápidos |
-| `qwen3.5-2b-q4_k_m` | Qwen (Alibaba) | 2B | 1.222 MB | Leve — rápido em CPU com boa qualidade |
-| `qwen3.5-4b-q4_k_m` | Qwen (Alibaba) | 4B | 2.614 MB | **Padrão equilibrado** — recomendado para 8–16 GB RAM |
+| `qwen3.5-2b-q4_k_m` | Qwen (Alibaba) | 2B | 1.222 MB | **Leve — recomendado** (rápido em CPU com boa qualidade) |
+| `qwen3.5-4b-q4_k_m` | Qwen (Alibaba) | 4B | 2.614 MB | Equilibrado — mais qualidade, porém mais lento em CPU |
 | `qwen3.5-9b-q4_k_m` | Qwen (Alibaba) | 9B | 5.417 MB | Pesado — maior capacidade, exige mais RAM e CPU |
 | `gemma-4-e2b-it-q4_k_m` | Google DeepMind | E2B | 2.963 MB | Compacto e eficiente — forte concorrente multilíngue |
 | `smollm3-3b-q4_k_m` | Hugging Face | 3B | 1.827 MB | Aberto e multilíngue, excelente seguimento de instruções |

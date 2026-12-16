@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-DEFAULT_PRESET_KEY = "qwen3.5-4b-q4_k_m"
+DEFAULT_PRESET_KEY = "qwen3.5-2b-q4_k_m"
 DEFAULT_N_CTX = 4096
 REQUIRED_QUANTIZATION = "Q4_K_M"
 
@@ -38,8 +38,8 @@ MODEL_PRESETS: dict[str, dict[str, Any]] = {
         "params": "2B",
         "file_size_mb": 1221.5,
         "ram_estimate": "~2,0 GB",
-        "profile": "Leve — rápido em CPU com boa qualidade",
-        "recommended": False,
+        "profile": "Leve — rápido em CPU com boa qualidade (recomendado)",
+        "recommended": True,
     },
     "qwen3.5-4b-q4_k_m": {
         "name": "Qwen 3.5 4B",
@@ -51,8 +51,8 @@ MODEL_PRESETS: dict[str, dict[str, Any]] = {
         "params": "4B",
         "file_size_mb": 2614.0,
         "ram_estimate": "~3,5 GB",
-        "profile": "Padrão equilibrado — recomendado para 8–16 GB RAM",
-        "recommended": True,
+        "profile": "Equilibrado — mais qualidade, porém mais lento em CPU",
+        "recommended": False,
     },
     "qwen3.5-9b-q4_k_m": {
         "name": "Qwen 3.5 9B",

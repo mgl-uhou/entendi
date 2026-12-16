@@ -316,7 +316,7 @@ class LLMManager:
         messages: list[dict[str, str]],
         response_format: dict[str, Any] | None = None,
         temperature: float = 0.15,
-        max_tokens: int = 1024,
+        max_tokens: int = 512,
         allow_download: bool = False,
     ) -> tuple[str, InferenceMetrics]:
         """Executa inferência em chat garantindo exclusividade na CPU via Lock.

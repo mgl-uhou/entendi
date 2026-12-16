@@ -1,7 +1,17 @@
 <div class="analysis-buttons">
+    {% if status.is_loaded %}
+    <span class="analysis-model-tag">
+        <span class="icon icon-bot" aria-hidden="true"></span>
+        Modelo: <strong>{{ status.loaded_model_name|default:status.selected_model_name }}</strong>
+    </span>
+    <button type="button" class="btn btn-secondary btn-lg" data-open-models-tab>
+        Trocar modelo
+    </button>
+    {% else %}
     <button type="button" class="btn btn-secondary btn-lg" data-open-models-tab>
         Selecionar modelo
     </button>
+    {% endif %}
     <button id="btn-explicar"
             type="submit"
             class="btn btn-primary btn-lg"

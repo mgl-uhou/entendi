@@ -323,6 +323,18 @@
         }
     }
 
+    function requestSource(element) {
+        if (!element) return element;
+        if (element.matches && element.matches("form")) return element;
+        if (
+            element.matches &&
+            element.matches('button[type="submit"], input[type="submit"]')
+        ) {
+            return element.form || (element.closest && element.closest("form")) || element;
+        }
+        return element;
+    }
+
     function skeletonConfig(element) {
         if (!element) return null;
         if (element.id === "form-analise") {
@@ -331,8 +343,7 @@
                 templateSelector: "#tpl-skeleton-analysis",
             };
         }
-        const form = element.closest ? element.closest("form") : null;
-        const source = form || element;
+        const source = requestSource(element);
         const targetSelector = source.dataset
             ? source.dataset.skeletonTarget
             : null;
@@ -345,8 +356,7 @@
 
     document.body.addEventListener("htmx:beforeRequest", (event) => {
         const element = event.detail.elt;
-        const source =
-            element.closest && element.closest("form") ? element.closest("form") : element;
+        const source = requestSource(element);
 
         const config = skeletonConfig(element);
         if (config) {
@@ -394,8 +404,7 @@
 
     document.body.addEventListener("htmx:afterRequest", (event) => {
         const element = event.detail.elt;
-        const source =
-            element.closest && element.closest("form") ? element.closest("form") : element;
+        const source = requestSource(element);
         const indicatorSelector =
             source && source.getAttribute
                 ? source.getAttribute("hx-indicator")
