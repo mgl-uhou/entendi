@@ -116,28 +116,18 @@
         </p>
     </div>
 
-    <div id="modelos-catalogo"
-         hx-get="{% url 'core:modelos_catalogo' %}"
-         hx-trigger="modelStatusUpdated from:body"
-         hx-swap="innerHTML">
-        {% include "core/partials/model_catalog.html" %}
-    </div>
-</section>
-
-<section id="tab-panel-tecnico" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-tecnico">
-    <div class="page-header">
-        <h1>Modo Técnico / Arquitetura</h1>
-        <p>
-            Gerencie o modelo GGUF carregado em memória, ajuste threads de CPU e acompanhe
-            RAM, tempo de carregamento e velocidade (<code>tokens/s</code>) no histórico SQLite.
-        </p>
-    </div>
-
     <div id="painel-modelo"
          hx-get="{% url 'core:modelo_status' %}"
          hx-trigger="modelStatusUpdated from:body"
          hx-swap="innerHTML">
         {% include "core/partials/model_status.html" %}
+    </div>
+
+    <div id="modelos-catalogo"
+         hx-get="{% url 'core:modelos_catalogo' %}"
+         hx-trigger="modelStatusUpdated from:body"
+         hx-swap="innerHTML">
+        {% include "core/partials/model_catalog.html" %}
     </div>
 
     <section class="card" aria-labelledby="local-models-title">
@@ -176,6 +166,17 @@
             <p class="muted-text">Nenhuma busca foi feita ainda. O Entendi só acessa essas pastas com a sua permissão.</p>
         </div>
     </section>
+</section>
+
+<section id="tab-panel-tecnico" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-tecnico">
+    <div class="page-header">
+        <h1>Modo Técnico / Arquitetura</h1>
+        <p>
+            Acompanhe o histórico de execuções e o comparativo de hardware (RAM, tempo de
+            carregamento e velocidade em <code>tokens/s</code>) no SQLite. O gerenciamento de
+            modelos fica na aba <strong>Modelos</strong>.
+        </p>
+    </div>
 
     <div id="painel-historico"
          hx-get="{% url 'core:historico_tabela' %}"

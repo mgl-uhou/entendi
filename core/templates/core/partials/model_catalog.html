@@ -1,17 +1,4 @@
 <div class="stack">
-    <div class="card current-model-card">
-        <div class="selected-model-card">
-            <span class="icon icon-bot" aria-hidden="true"></span>
-            <div>
-                <strong>{{ status.selected_model_name }}</strong>
-                <p>
-                    {{ status.selected_quantization }} ·
-                    {% if status.is_loaded %}carregado em RAM{% elif status.selected_is_cached %}disponível no cache local{% else %}ainda não baixado{% endif %}
-                </p>
-            </div>
-        </div>
-    </div>
-
     <form id="form-modelos"
           hx-post="{% url 'core:carregar_modelo' %}"
           hx-target="#painel-modelo"

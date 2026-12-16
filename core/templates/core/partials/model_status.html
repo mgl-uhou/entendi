@@ -56,10 +56,6 @@
             </dl>
 
             <div class="button-row">
-                <button type="button" class="btn btn-secondary" data-open-models-tab>
-                    <span class="icon icon-refresh-cw" aria-hidden="true"></span>
-                    Trocar modelo
-                </button>
                 <form hx-post="{% url 'core:descarregar_modelo' %}"
                       hx-target="#painel-modelo"
                       hx-swap="innerHTML"
@@ -77,16 +73,9 @@
             </div>
             {% else %}
             <p class="muted-text">
-                Nenhum modelo está alocado na RAM agora. Ao analisar uma mensagem no Modo Usuário,
-                o preset padrão (<strong>Qwen 3.5 4B Q4_K_M</strong>) será carregado se já estiver no cache;
-                para baixar ou trocar de modelo, use a aba <strong>Modelos</strong> com confirmação.
+                Nenhum modelo está alocado na RAM agora. Escolha um modelo no catálogo abaixo e
+                confirme o carregamento para habilitar a análise no Modo Usuário.
             </p>
-            <div class="button-row">
-                <button type="button" class="btn btn-primary" data-open-models-tab>
-                    <span class="icon icon-download" aria-hidden="true"></span>
-                    Abrir aba de modelos
-                </button>
-            </div>
             {% endif %}
 
             <div class="hardware-strip">
@@ -139,10 +128,6 @@
                 <h3 class="section-title">Modelo selecionado</h3>
                 <p class="section-subtitle">Cache local: <code>{{ status.cache_dir }}</code> · todos os presets usam Q4_K_M.</p>
             </div>
-            <button type="button" class="btn btn-secondary" data-open-models-tab>
-                <span class="icon icon-settings" aria-hidden="true"></span>
-                Abrir aba de modelos
-            </button>
         </div>
         <div class="selected-model-card">
             <span class="icon icon-bot" aria-hidden="true"></span>
