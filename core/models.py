@@ -31,3 +31,25 @@ class AnaliseHistorico(models.Model):
             f"{self.modelo_nome} ({self.quantizacao}) — "
             f"{self.tokens_por_segundo:.2f} tok/s"
         )
+
+
+class BenchmarkExecucao(models.Model):
+    """Resultado persistido de uma execução da bateria de avaliação."""
+
+    criado_em = models.DateTimeField("Criado em", auto_now_add=True)
+    modelos_avaliados = models.JSONField("Modelos avaliados", default=list)
+    total_casos = models.PositiveIntegerField("Total de casos", default=0)
+    repeticoes = models.PositiveIntegerField("Repetições por caso", default=1)
+    resultado_json = models.JSONField("Resultado completo (JSON)", default=dict)
+    ranking_json = models.JSONField("Ranking (JSON)", default=list)
+
+    class Meta:
+        ordering = ["-criado_em"]
+        verbose_name = "Execução de Avaliação"
+        verbose_name_plural = "Execuções de Avaliação"
+
+    def __str__(self) -> str:
+        return (
+            f"Avaliação com {len(self.modelos_avaliados)} modelo(s) — "
+            f"{self.total_casos} caso(s)"
+        )

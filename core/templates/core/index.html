@@ -2,28 +2,45 @@
 {% load static %}
 
 {% block content %}
-<section id="tab-panel-usuario" aria-labelledby="heading-usuario" class="space-y-8">
-    <div class="bg-white border-2 border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
-        <h2 id="heading-usuario" class="text-2xl sm:text-3xl font-extrabold text-slate-950 leading-snug">
-            Recebeu uma mensagem complicada? Cole aqui que eu explico em palavras simples.
-        </h2>
-        <p class="mt-2 text-lg text-slate-700 leading-relaxed">
-            Funciona para avisos de banco, SMS, WhatsApp, comunicados da escola ou do governo.
-            <strong>Sem inventar passos:</strong> tudo o que for sugerido vem direto do texto que você colar.
-        </p>
-
-        <div class="mt-6">
-            <p class="text-sm font-bold uppercase tracking-wide text-slate-700 mb-3">
-                Ou teste com um exemplo pronto:
+<section id="tab-panel-usuario" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-usuario">
+    <div class="hero-card hero-card-user">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-content">
+            <p class="eyebrow"><span class="icon icon-sparkles" aria-hidden="true"></span> Explicação simples e sem invenções</p>
+            <h1 class="hero-title">Recebeu uma mensagem difícil? <span class="text-gradient">Cole aqui que eu explico.</span></h1>
+            <p class="hero-subtitle">
+                Funciona para avisos de banco, SMS, WhatsApp, comunicados da escola ou do governo.
+                Cada passo sugerido é conferido contra o texto original antes de aparecer.
             </p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="feature-badges">
+                <span class="feature-badge"><span class="icon icon-lock" aria-hidden="true"></span> 100% local, nada sai do seu computador</span>
+                <span class="feature-badge"><span class="icon icon-shield-check" aria-hidden="true"></span> Trechos verificados automaticamente</span>
+                <span class="feature-badge"><span class="icon icon-bot" aria-hidden="true"></span> Modelo visível e trocável a qualquer momento</span>
+            </div>
+        </div>
+        <img src="{% static 'core/img/ai-assistant.png' %}" alt="" class="hero-illustration" width="190" height="190">
+    </div>
+
+    <div class="card">
+        <div class="section-head">
+            <div>
+                <h2 class="section-title">Mensagem que você quer entender</h2>
+                <p class="section-subtitle">Cole o texto completo. Quanto mais contexto, melhor a explicação.</p>
+            </div>
+            <div class="example-row" aria-label="Exemplos prontos">
                 {% for ex in exemplos %}
-                <button type="button"
-                        data-exemplo-id="{{ ex.id }}"
-                        onclick="preencherExemplo('{{ ex.id }}')"
-                        class="text-left p-4 rounded-xl border-2 border-slate-300 bg-slate-50 hover:bg-sky-50 hover:border-sky-700 transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400">
-                    <span class="block text-base font-extrabold text-sky-900">{{ ex.titulo }}</span>
-                    <span class="block text-sm text-slate-700 mt-0.5">{{ ex.descricao }}</span>
+                <button type="button" class="example-chip" data-example-id="{{ ex.id }}" onclick="preencherExemplo('{{ ex.id }}')">
+                    {% if ex.id == "banco" %}
+                    <span class="icon icon-banknote" aria-hidden="true"></span>
+                    {% elif ex.id == "escola" %}
+                    <span class="icon icon-graduation-cap" aria-hidden="true"></span>
+                    {% else %}
+                    <span class="icon icon-file-text" aria-hidden="true"></span>
+                    {% endif %}
+                    <span>
+                        <strong>{{ ex.titulo }}</strong>
+                        <small>{{ ex.descricao }}</small>
+                    </span>
                 </button>
                 {% endfor %}
             </div>
@@ -35,68 +52,70 @@
               hx-swap="innerHTML"
               hx-indicator="#loading-analise"
               hx-disabled-elt="#btn-explicar"
-              class="mt-6 space-y-4">
+              data-skeleton-target="#resultado-analise"
+              data-skeleton-template="#tpl-skeleton-analysis"
+              class="form-stack">
             {% csrf_token %}
-            <div>
-                <label for="mensagem" class="block text-lg font-bold text-slate-900 mb-2">
-                    Mensagem que você quer entender
-                </label>
+            <div class="textarea-wrap">
+                <label for="mensagem" class="sr-only">Mensagem que você quer entender</label>
                 <textarea id="mensagem"
                           name="mensagem"
                           rows="6"
                           placeholder="Cole aqui o texto da mensagem, comunicado, aviso ou SMS..."
-                          class="w-full rounded-xl border-2 border-slate-400 bg-white p-4 text-lg leading-relaxed text-slate-950 placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-200"></textarea>
-            </div>
-
-            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-                <button id="btn-explicar"
-                        type="submit"
-                        class="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl bg-sky-800 hover:bg-sky-900 disabled:opacity-60 disabled:cursor-wait text-white text-xl font-extrabold shadow-sm transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400">
-                    Explicar mensagem
-                </button>
-                <button type="button"
-                        onclick="limparMensagem()"
-                        class="inline-flex items-center justify-center px-5 py-4 rounded-xl border-2 border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-lg font-bold transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-300">
-                    Limpar
-                </button>
-            </div>
-
-            <div id="loading-analise"
-                 class="htmx-indicator items-center gap-4 p-5 rounded-xl bg-sky-50 border-2 border-sky-300 text-sky-950"
-                 role="status"
-                 aria-live="polite">
-                <div class="w-7 h-7 rounded-full border-4 border-sky-300 border-t-sky-800 spinner-ring shrink-0" aria-hidden="true"></div>
-                <div>
-                    <p class="text-lg font-extrabold">Analisando a mensagem localmente na sua CPU...</p>
-                    <p class="text-base text-sky-900">
-                        Na primeira execução, o modelo padrão (Qwen 3.5 4B) pode ser baixado e carregado na RAM. Aguarde um instante.
-                    </p>
+                          aria-describedby="char-count"></textarea>
+                <div class="textarea-footer">
+                    <span id="char-count" class="char-count">0 caracteres</span>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-limpar-mensagem" onclick="limparMensagem()">
+                        <span class="icon icon-x" aria-hidden="true"></span>
+                        Limpar
+                    </button>
                 </div>
             </div>
-        </form>
-    </div>
 
-    <div id="resultado-analise" aria-live="polite">
-        <div class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center text-slate-600">
-            <p class="text-lg font-semibold text-slate-800">
-                A explicação aparecerá aqui em 4 blocos fáceis de ler.
-            </p>
-            <p class="text-base mt-1">
-                Você verá o resumo, os passos (se houver), as palavras difíceis explicadas e os pontos de atenção.
-            </p>
+            <div class="form-actions">
+                <button id="btn-explicar" type="submit" class="btn btn-primary btn-xl">
+                    <span class="icon icon-sparkles" aria-hidden="true"></span>
+                    Explicar mensagem
+                </button>
+                <p class="form-hint">
+                    <span class="icon icon-info" aria-hidden="true"></span>
+                    O modelo em uso aparece no topo. Se precisar de outro, clique em “Alterar”.
+                </p>
+            </div>
+
+            <div id="loading-analise" class="loading-panel htmx-indicator" role="status" aria-live="polite">
+                <div class="loading-head">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <div>
+                        <strong data-loading-title data-stage-messages='["Preparando o modelo local na RAM...", "Lendo e simplificando a mensagem...", "Conferindo cada trecho contra o texto original...", "Organizando o resultado em blocos..."]'>Analisando localmente com sua CPU...</strong>
+                        <span class="loading-sub" data-loading-text>Isso pode levar alguns segundos na primeira execução.</span>
+                    </div>
+                </div>
+                <div class="progress-track" aria-hidden="true"><span class="progress-bar"></span></div>
+            </div>
+        </form>
+
+        <div id="resultado-analise" class="result-area" aria-live="polite" aria-busy="false">
+            <div class="empty-state">
+                <span class="empty-icon"><span class="icon icon-message-square" aria-hidden="true"></span></span>
+                <h3>A explicação aparecerá aqui em 4 blocos fáceis de ler</h3>
+                <p>Você verá o resumo, os passos (se houver), as palavras difíceis explicadas e os pontos de atenção.</p>
+            </div>
         </div>
     </div>
 </section>
 
-<section id="tab-panel-tecnico" aria-labelledby="heading-tecnico" class="hidden space-y-8">
-    <div class="bg-slate-900 text-white rounded-2xl p-6 sm:p-7 shadow-sm">
-        <h2 id="heading-tecnico" class="text-2xl font-extrabold">
-            Modo Técnico / Arquitetura de Computadores
-        </h2>
-        <p class="mt-1 text-slate-300 text-base leading-relaxed">
-            Gerencie o modelo GGUF carregado em memória (singleton com <code class="font-mono text-sky-300">threading.Lock</code>),
-            ajuste o número de threads de CPU (<code class="font-mono text-sky-300">n_threads</code>) e compare RAM e velocidade (<code class="font-mono text-sky-300">tokens/s</code>) no SQLite.
-        </p>
+<section id="tab-panel-tecnico" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-tecnico">
+    <div class="hero-card hero-card-tech">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-content">
+            <p class="eyebrow"><span class="icon icon-cpu" aria-hidden="true"></span> Arquitetura de Computadores</p>
+            <h1 class="hero-title">Modo Técnico <span class="text-gradient">/ Arquitetura</span></h1>
+            <p class="hero-subtitle">
+                Gerencie o modelo GGUF carregado em memória, ajuste threads de CPU e acompanhe
+                RAM, tempo de carregamento e velocidade (<code>tokens/s</code>) no histórico SQLite.
+            </p>
+        </div>
     </div>
 
     <div id="painel-modelo"
@@ -106,6 +125,43 @@
         {% include "core/partials/model_status.html" %}
     </div>
 
+    <section class="card" aria-labelledby="local-models-title">
+        <div class="section-head">
+            <div>
+                <h2 id="local-models-title" class="section-title">Modelos já disponíveis no computador</h2>
+                <p class="section-subtitle">
+                    A busca só acontece depois que você permitir. Ela procura apenas arquivos <code>.gguf</code> em pastas conhecidas e não altera nada.
+                </p>
+            </div>
+            <form id="form-scan-local"
+                  hx-post="{% url 'core:buscar_modelos_locais' %}"
+                  hx-target="#local-models-resultado"
+                  hx-swap="innerHTML"
+                  hx-indicator="#loading-local"
+                  hx-disabled-elt="#btn-scan-local"
+                  hx-confirm="true"
+                  data-confirm-title="Permitir busca por modelos no computador?"
+                  data-confirm-message="Vou procurar apenas arquivos .gguf em ~/.cache/huggingface, ~/.cache/lm-studio, ~/.ollama/models, ~/Downloads, ~/Documents, ~/Models, ~/Modelos e na pasta models_cache do projeto. Nenhum arquivo será lido ou enviado para a internet sem sua confirmação."
+                  data-confirm-ok="Permitir busca"
+                  data-skeleton-target="#local-models-resultado"
+                  data-skeleton-template="#tpl-skeleton-local">
+                {% csrf_token %}
+                <button id="btn-scan-local" type="submit" class="btn btn-secondary">
+                    <span class="icon icon-folder-search" aria-hidden="true"></span>
+                    Procurar modelos no computador
+                </button>
+            </form>
+        </div>
+        <div id="loading-local" class="loading-inline htmx-indicator" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <span data-loading-text>Procurando arquivos .gguf nas pastas autorizadas...</span>
+        </div>
+        <div id="local-models-feedback" aria-live="polite"></div>
+        <div id="local-models-resultado" class="stack">
+            <p class="muted-text">Nenhuma busca foi feita ainda. O Entendi só acessa essas pastas com a sua permissão.</p>
+        </div>
+    </section>
+
     <div id="painel-historico"
          hx-get="{% url 'core:historico_tabela' %}"
          hx-trigger="historyUpdated from:body"
@@ -114,9 +170,102 @@
     </div>
 </section>
 
-{{ exemplos|json_script:"exemplos-data" }}
-{% endblock %}
+<section id="tab-panel-avaliacao" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-avaliacao">
+    <div class="hero-card hero-card-eval">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-content">
+            <p class="eyebrow"><span class="icon icon-bar-chart-3" aria-hidden="true"></span> Qualidade e alucinação</p>
+            <h1 class="hero-title">Avaliação <span class="text-gradient">de modelos Q4_K_M</span></h1>
+            <p class="hero-subtitle">
+                Bateria com <strong>{{ benchmark_total_casos }} casos</strong> em português brasileiro para medir alucinação,
+                aderência ao texto original, resumo, passos, termos e velocidade. Todos os modelos têm a mesma quantização.
+            </p>
+            <div class="feature-badges">
+                {% for categoria in benchmark_categorias %}
+                <span class="feature-badge">{{ categoria }}</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
 
-{% block extra_scripts %}
-<script src="{% static 'core/js/index.js' %}" defer></script>
+    <section class="card" aria-labelledby="benchmark-form-title">
+        <div class="section-head">
+            <div>
+                <h2 id="benchmark-form-title" class="section-title">Executar bateria de testes</h2>
+                <p class="section-subtitle">
+                    O teste carrega os modelos selecionados (baixando apenas se você confirmar), executa todos os casos e salva o ranking no SQLite.
+                    Pode levar vários minutos em modelos maiores.
+                </p>
+            </div>
+        </div>
+
+        <form id="form-benchmark"
+              hx-post="{% url 'core:executar_benchmark' %}"
+              hx-target="#benchmark-resultado"
+              hx-swap="innerHTML"
+              hx-indicator="#loading-benchmark"
+              hx-disabled-elt="#btn-executar-benchmark"
+              hx-confirm="true"
+              data-confirm-title="Executar bateria de avaliação?"
+              data-confirm-message="Esta ação vai carregar os modelos selecionados na RAM, pode baixar arquivos .gguf ausentes (ocupando disco e internet) e executar inferências na CPU por vários minutos. Deseja continuar?"
+              data-confirm-ok="Executar avaliação"
+              data-skeleton-target="#benchmark-resultado"
+              data-skeleton-template="#tpl-skeleton-benchmark">
+            {% csrf_token %}
+            <fieldset class="fieldset">
+                <legend>Modelos para avaliar (todos Q4_K_M)</legend>
+                <div class="check-grid">
+                    {% for preset in status.presets %}
+                    <label class="check-chip">
+                        <input type="checkbox" name="preset_keys" value="{{ preset.key }}" {% if preset.key == status.selected_preset_key %}checked{% endif %}>
+                        <span>
+                            <strong>{{ preset.name }}</strong>
+                            <small>{{ preset.provider }} · {{ preset.file_size_mb|floatformat:0 }} MB {% if preset.is_cached %}· em cache{% else %}· download{% endif %}</small>
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            <div class="field-row">
+                <label class="field" for="benchmark_limite">
+                    <span>Limitar quantidade de casos (opcional)</span>
+                    <input id="benchmark_limite" name="limite_casos" type="number" min="1" max="{{ benchmark_total_casos }}" placeholder="Todos os {{ benchmark_total_casos }} casos">
+                </label>
+                <label class="field" for="benchmark_repeticoes">
+                    <span>Repetições por caso</span>
+                    <input id="benchmark_repeticoes" name="repeticoes" type="number" min="1" max="3" value="1">
+                </label>
+                <div class="field field-end">
+                    <button id="btn-executar-benchmark" type="submit" class="btn btn-primary btn-lg">
+                        <span class="icon icon-play" aria-hidden="true"></span>
+                        Executar bateria de testes
+                    </button>
+                </div>
+            </div>
+
+            <div id="loading-benchmark" class="loading-panel htmx-indicator" role="status" aria-live="polite">
+                <div class="loading-head">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <div>
+                        <strong data-loading-title data-stage-messages='["Carregando modelos selecionados...", "Executando casos de teste e conferindo trechos...", "Calculando ranking de alucinação e qualidade..."]'>Executando bateria de avaliação...</strong>
+                        <span class="loading-sub" data-loading-text>Modelos maiores podem demorar vários minutos.</span>
+                    </div>
+                </div>
+                <div class="progress-track" aria-hidden="true"><span class="progress-bar"></span></div>
+            </div>
+        </form>
+    </section>
+
+    <div id="benchmark-resultado" class="result-area" aria-live="polite">
+        {% include "core/partials/benchmark_result.html" %}
+    </div>
+</section>
+
+<template id="tpl-skeleton-analysis">{% include "core/partials/skeleton_analysis.html" %}</template>
+<template id="tpl-skeleton-model">{% include "core/partials/skeleton_model.html" %}</template>
+<template id="tpl-skeleton-benchmark">{% include "core/partials/skeleton_benchmark.html" %}</template>
+<template id="tpl-skeleton-local">{% include "core/partials/skeleton_local.html" %}</template>
+
+{{ exemplos|json_script:"exemplos-data" }}
 {% endblock %}

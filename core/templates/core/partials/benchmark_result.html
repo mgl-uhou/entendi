@@ -1,0 +1,119 @@
+{% if benchmark_erro %}
+<div class="alert alert-danger" role="alert">
+    <span class="alert-icon"><span class="icon icon-circle-alert" aria-hidden="true"></span></span>
+    <div>
+        <h3>Não foi possível executar a avaliação</h3>
+        <p>{{ benchmark_erro }}</p>
+    </div>
+</div>
+{% elif benchmark_resultado %}
+<div class="result-stack">
+    <div class="card">
+        <div class="section-head section-head-tight">
+            <div>
+                <p class="eyebrow"><span class="icon icon-bar-chart-3" aria-hidden="true"></span> Resultado da bateria v{{ benchmark_resultado.versao }}</p>
+                <h3 class="section-title">Ranking de qualidade e alucinação</h3>
+                <p class="section-subtitle">
+                    {{ benchmark_resultado.total_casos }} caso(s) por execução · {{ benchmark_resultado.repeticoes }} repetição(ões)
+                    {% if benchmark_execucao %}· executado em {{ benchmark_execucao.criado_em|date:"d/m/Y H:i" }}{% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="ranking-list">
+            {% for item in benchmark_resultado.ranking %}
+            <div class="ranking-row {% if forloop.first %}is-winner{% endif %}">
+                <span class="ranking-position">{{ forloop.counter }}º</span>
+                <div class="ranking-main">
+                    <div class="ranking-title">
+                        <strong>{{ item.model_name }}</strong>
+                        <span class="badge badge-muted">{{ item.quantization }}</span>
+                        {% if forloop.first %}<span class="badge badge-accent">Melhor desempenho</span>{% endif %}
+                    </div>
+                    <div class="score-row">
+                        <div class="score-track" aria-hidden="true"><span class="score-fill" style="--score: {{ item.score_medio }}%"></span></div>
+                        <strong>{{ item.score_medio|floatformat:1 }}/100</strong>
+                    </div>
+                </div>
+                <div class="ranking-metrics">
+                    <div><span>Alucinação</span><strong class="{% if item.taxa_alucinacao > 0 %}text-danger{% else %}text-success{% endif %}">{{ item.taxa_alucinacao|floatformat:1 }}%</strong></div>
+                    <div><span>Grounding</span><strong>{{ item.taxa_grounding|floatformat:1 }}%</strong></div>
+                    <div><span>JSON válido</span><strong>{{ item.taxa_json_valido|floatformat:1 }}%</strong></div>
+                    <div><span>Tok/s</span><strong>{{ item.tokens_por_segundo_medio|floatformat:1 }}</strong></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% for modelo in benchmark_resultado.modelos %}
+    <details class="card details-card">
+        <summary>
+            <span class="icon icon-bar-chart-3" aria-hidden="true"></span>
+            <strong>{{ modelo.model_name }}</strong>
+            <span class="badge badge-muted">{{ modelo.quantization }}</span>
+            <span class="summary-meta">
+                score {{ modelo.resumo.score_medio|floatformat:1 }} · alucinação {{ modelo.resumo.taxa_alucinacao|floatformat:1 }}% · RAM {{ modelo.resumo.ram_mb|floatformat:1 }} MB · load {{ modelo.resumo.tempo_carregamento_s|floatformat:2 }}s
+            </span>
+        </summary>
+        {% if modelo.erro_carregamento %}
+        <div class="alert alert-danger" role="alert"><div><p>Falha ao carregar: {{ modelo.erro_carregamento }}</p></div></div>
+        {% else %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Caso</th>
+                        <th>Categoria</th>
+                        <th>Score</th>
+                        <th>Alucinou?</th>
+                        <th>Passos</th>
+                        <th>Termos</th>
+                        <th>Tok/s</th>
+                        <th>Itens inventados / erro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for caso in modelo.casos %}
+                    <tr>
+                        <td>
+                            <strong>{{ caso.titulo }}</strong>
+                            <small class="cell-subtitle">{{ caso.case_id }} · rep. {{ caso.repeticao }}</small>
+                        </td>
+                        <td><span class="badge badge-muted">{{ caso.categoria }}</span></td>
+                        <td class="mono">{{ caso.score }}</td>
+                        <td>
+                            {% if caso.alucinou %}
+                            <span class="badge badge-danger">Sim</span>
+                            {% else %}
+                            <span class="badge badge-success">Não</span>
+                            {% endif %}
+                        </td>
+                        <td class="mono">{{ caso.total_passos }}</td>
+                        <td class="mono">{{ caso.total_termos }}</td>
+                        <td class="mono">{{ caso.tokens_por_segundo|floatformat:1 }}</td>
+                        <td class="cell-message">
+                            {% if caso.erro %}
+                            <span class="text-danger">{{ caso.erro|truncatechars:80 }}</span>
+                            {% elif caso.itens_inventados %}
+                            <span class="text-danger">{{ caso.itens_inventados|join:", " }}</span>
+                            {% else %}
+                            <span class="muted-text">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </details>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <span class="empty-icon"><span class="icon icon-bar-chart-3" aria-hidden="true"></span></span>
+    <h3>Nenhuma avaliação executada ainda</h3>
+    <p>Selecione um ou mais modelos acima e execute a bateria para descobrir qual alucina menos e entrega as melhores respostas.</p>
+</div>
+{% endif %}

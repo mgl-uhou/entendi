@@ -1,0 +1,12 @@
+{% if feedback_sucesso %}
+<div class="alert alert-success" role="status">
+    <span class="alert-icon"><span class="icon icon-circle-check" aria-hidden="true"></span></span>
+    <div><p>{{ feedback_sucesso }}</p></div>
+</div>
+{% endif %}
+{% if feedback_erro %}
+<div class="alert alert-danger" role="alert">
+    <span class="alert-icon"><span class="icon icon-circle-alert" aria-hidden="true"></span></span>
+    <div><p>{{ feedback_erro }}</p></div>
+</div>
+{% endif %}

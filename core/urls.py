@@ -10,11 +10,25 @@ urlpatterns = [
     path("", views.index, name="index"),
     path("api/analisar/", views.analisar_mensagem, name="analisar_mensagem"),
     path("api/modelo/status/", views.modelo_status, name="modelo_status"),
+    path("api/modelo/header/", views.modelo_header, name="modelo_header"),
     path("api/modelo/carregar/", views.carregar_modelo, name="carregar_modelo"),
     path(
         "api/modelo/descarregar/",
         views.descarregar_modelo,
         name="descarregar_modelo",
+    ),
+    path(
+        "api/modelo/locais/buscar/",
+        views.buscar_modelos_locais,
+        name="buscar_modelos_locais",
+    ),
+    path(
+        "api/modelo/locais/importar/",
+        views.importar_modelo_local,
+        name="importar_modelo_local",
+    ),
+    path(
+        "api/benchmark/executar/", views.executar_benchmark, name="executar_benchmark"
     ),
     path("api/historico/", views.historico_tabela, name="historico_tabela"),
     path("api/historico/limpar/", views.limpar_historico, name="limpar_historico"),

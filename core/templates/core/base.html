@@ -1,60 +1,101 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Entendi — Explicador de Mensagens Difíceis{% endblock %}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <link rel="icon" type="image/png" href="{% static 'core/favicon.png' %}">
+    <script>
+        (function () {
+            const stored = localStorage.getItem("entendi-theme");
+            const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+            document.documentElement.dataset.theme = stored || (prefersDark ? "dark" : "light");
+        })();
+    </script>
     <link rel="stylesheet" href="{% static 'core/css/app.css' %}">
+    <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
     <script src="{% static 'core/js/app.js' %}" defer></script>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-sky-200 selection:text-slate-900"
-      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-    <header class="bg-white border-b-2 border-slate-200 sticky top-0 z-20">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-xl bg-sky-800 text-white flex items-center justify-center font-bold text-xl shadow-sm" aria-hidden="true">
-                    E
-                </div>
-                <div>
-                    <h1 class="text-2xl font-extrabold tracking-tight text-slate-950">
-                        Entendi
-                    </h1>
-                    <p class="text-sm sm:text-base text-slate-700 font-medium">
-                        Explicador de Mensagens Difíceis (IA Local)
-                    </p>
-                </div>
-            </div>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 
-            <nav aria-label="Modos de visualização" class="inline-flex rounded-xl bg-slate-100 p-1.5 border border-slate-300 self-start sm:self-auto">
-                <button type="button"
-                        id="tab-btn-usuario"
-                        onclick="switchTab('usuario')"
-                        aria-selected="true"
-                        class="px-4 py-2.5 rounded-lg text-base font-bold transition-colors bg-sky-800 text-white shadow-sm focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400">
-                    Modo Usuário
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="{% url 'core:index' %}" class="brand" aria-label="Entendi — página inicial">
+                <img src="{% static 'core/img/logo.png' %}" alt="" class="brand-logo" width="44" height="44">
+                <span class="brand-text">
+                    <strong>Entendi</strong>
+                    <small>Explicador de mensagens difíceis</small>
+                </span>
+            </a>
+
+            <nav class="mode-tabs" aria-label="Modos de visualização" role="tablist">
+                <button type="button" class="mode-tab is-active" id="tab-btn-usuario" data-tab-target="usuario" role="tab" aria-selected="true" aria-controls="tab-panel-usuario">
+                    <span class="icon icon-message-square" aria-hidden="true"></span>
+                    <span>Usuário</span>
                 </button>
-                <button type="button"
-                        id="tab-btn-tecnico"
-                        onclick="switchTab('tecnico')"
-                        aria-selected="false"
-                        class="px-4 py-2.5 rounded-lg text-base font-bold transition-colors text-slate-800 hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400">
-                    Modo Técnico / Arquitetura
+                <button type="button" class="mode-tab" id="tab-btn-tecnico" data-tab-target="tecnico" role="tab" aria-selected="false" aria-controls="tab-panel-tecnico">
+                    <span class="icon icon-cpu" aria-hidden="true"></span>
+                    <span>Técnico</span>
+                </button>
+                <button type="button" class="mode-tab" id="tab-btn-avaliacao" data-tab-target="avaliacao" role="tab" aria-selected="false" aria-controls="tab-panel-avaliacao">
+                    <span class="icon icon-bar-chart-3" aria-hidden="true"></span>
+                    <span>Avaliação</span>
                 </button>
             </nav>
+
+            <div class="header-actions">
+                <button type="button" class="model-pill" id="btn-open-model" aria-haspopup="dialog" aria-controls="model-dialog" title="Alterar modelo local">
+                    <span id="header-model-slot" class="model-pill-content"
+                          hx-get="{% url 'core:modelo_header' %}"
+                          hx-trigger="modelStatusUpdated from:body"
+                          hx-swap="innerHTML">
+                        {% include "core/partials/model_header.html" %}
+                    </span>
+                    <span class="model-pill-change">Alterar</span>
+                </button>
+
+                <button type="button" class="icon-btn theme-toggle" id="btn-theme" aria-label="Alternar para tema claro" title="Alternar tema claro/escuro">
+                    <span class="icon icon-sun icon-theme-sun" aria-hidden="true"></span>
+                    <span class="icon icon-moon icon-theme-moon" aria-hidden="true"></span>
+                </button>
+            </div>
         </div>
     </header>
 
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <main id="conteudo" class="container page-main">
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="max-w-5xl mx-auto px-4 sm:px-6 py-8 border-t border-slate-200 text-sm text-slate-600 flex flex-col sm:flex-row justify-between gap-2">
-        <p>Entendi v1 — Processamento 100% local em CPU com GGUF (<code class="font-mono text-slate-800">llama-cpp-python</code>).</p>
-        <p>Projeto acadêmico de Arquitetura de Computadores.</p>
+    <footer class="container site-footer">
+        <div>
+            <p class="footer-title">Entendi v1</p>
+            <p>Processamento 100% local em CPU com GGUF (<code>llama-cpp-python</code>). Seus textos não saem do computador.</p>
+        </div>
+        <p class="footer-credit">
+            Logo: <a href="https://www.flaticon.com/free-icon/ai-brain_11698467" target="_blank" rel="noopener noreferrer">Ai brain</a> por Upnow Graphic (Flaticon).
+            Ícones de interface: <a href="https://lucide.dev" target="_blank" rel="noopener noreferrer">Lucide</a>.
+        </p>
     </footer>
+
+    <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+        <div class="dialog-card confirm-card">
+            <div class="confirm-icon" id="confirm-icon" aria-hidden="true">
+                <span class="icon icon-triangle-alert"></span>
+            </div>
+            <h2 id="confirm-title">Confirmar ação</h2>
+            <p id="confirm-message" class="dialog-text"></p>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost" id="confirm-cancel">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="confirm-ok">Confirmar</button>
+            </div>
+        </div>
+    </dialog>
+
+    {% include "core/partials/model_picker.html" %}
+
+    <div id="global-live" class="sr-only" role="status" aria-live="polite"></div>
 
     {% block extra_scripts %}{% endblock %}
 </body>

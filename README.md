@@ -1,6 +1,6 @@
 # Entendi — Explicador de Mensagens Difíceis (v1)
 
-O **Entendi** é uma aplicação web local desenvolvida para ajudar pessoas com dificuldade de compreensão digital a entender mensagens, instruções e avisos recebidos por SMS, WhatsApp, bancos, escolas ou órgãos públicos — rodando **100% localmente na CPU** com modelos **Qwen 3.5 (GGUF)** via `llama-cpp-python`.
+O **Entendi** é uma aplicação web local desenvolvida para ajudar pessoas com dificuldade de compreensão digital a entender mensagens, instruções e avisos recebidos por SMS, WhatsApp, bancos, escolas ou órgãos públicos — rodando **100% localmente na CPU** com modelos **GGUF Q4_K_M** via `llama-cpp-python`.
 
 Além da interface acessível voltada ao usuário final (**Modo Usuário**), o projeto foi construído no contexto da disciplina de **Arquitetura de Computadores** com um **Modo Técnico / Arquitetura** dedicado a medir e comparar o impacto de diferentes tamanhos de modelo, quantizações e threads de CPU sobre RAM, tempo de carregamento e velocidade de geração (`tokens/s`).
 
@@ -39,18 +39,22 @@ entendi/
 │   ├── models.py                 # Model AnaliseHistorico (SQLite)
 │   ├── urls.py                   # Rotas do app core
 │   ├── views.py                  # Endpoints HTML e HTMX
+│   ├── management/commands/
+│   │   └── benchmark.py          # CLI da bateria de avaliação
 │   ├── services/
 │   │   ├── analyzer.py           # JSON Schema, prompt estrito e validação em Python
+│   │   ├── benchmark.py          # Dataset, pontuação e execução da bateria
 │   │   ├── history.py            # Consultas do histórico e comparativo agregado
 │   │   ├── input_extractors.py   # Extração modular (pronto para OCR futuro)
 │   │   ├── llm.py                # Singleton LLMManager, cache HF, RAM e threads
+│   │   ├── local_discovery.py    # Busca consentida/importação de .gguf locais
 │   │   ├── metrics.py            # Dataclasses de métricas e coleta de hardware
-│   │   └── model_presets.py      # Catálogo de modelos GGUF e padrões
+│   │   └── model_presets.py      # Catálogo de modelos Q4_K_M e padrões
 │   ├── static/core/
-│   │   ├── css/app.css           # Estilos auxiliares (indicadores HTMX/spinner)
-│   │   └── js/
-│   │       ├── app.js            # Alternância entre Modo Usuário e Técnico
-│   │       └── index.js          # Preenchimento de exemplos e limpeza do campo
+│   │   ├── css/app.css           # Design system (temas, animações, skeleton)
+│   │   ├── icons/                # Ícones SVG (Lucide)
+│   │   ├── img/                  # Logo e ilustração (Flaticon)
+│   │   └── js/app.js             # Tema, abas, diálogos, HTMX e loading
 │   ├── templates/core/
 │   │   ├── base.html
 │   │   ├── index.html
@@ -61,8 +65,10 @@ entendi/
 │   └── tests/
 │       ├── fakes.py              # Dobles de teste reutilizáveis
 │       ├── test_analyzer.py
+│       ├── test_benchmark.py
 │       ├── test_input_extractors.py
 │       ├── test_llm.py
+│       ├── test_local_discovery.py
 │       └── test_views.py
 ├── models_cache/                 # Pasta local para arquivos .gguf baixados
 ├── pyproject.toml                # Configuração de lint/format (Ruff)
@@ -118,17 +124,28 @@ Acesse no navegador: `http://127.0.0.1:8000/`
 
 ## Modelos Pré-configurados e Extensibilidade
 
-O catálogo `MODEL_PRESETS` em `core/services/llm.py` vem configurado com a família **Qwen 3.5 (GGUF)**:
+Todos os modelos do catálogo usam a **mesma quantização (`Q4_K_M`)** para permitir comparações justas de qualidade, alucinação, RAM e velocidade. O catálogo fica em `core/services/model_presets.py` (`MODEL_PRESETS`):
 
-| Preset | Quantização | Perfil |
-| --- | --- | --- |
-| `qwen3.5-0.8b-q4_k_m` | `Q4_K_M` | Ultra leve — ideal para baixa RAM ou testes rápidos |
-| `qwen3.5-2b-q4_k_m` | `Q4_K_M` | Leve — rápido em CPU com boa qualidade |
-| `qwen3.5-4b-q4_k_m` | `Q4_K_M` | **Padrão equilibrado** — recomendado para 8–16 GB RAM |
-| `qwen3.5-4b-q8_0` | `Q8_0` | Comparativo 8-bit no mesmo 4B (maior precisão vs maior RAM) |
-| `qwen3.5-9b-q4_k_m` | `Q4_K_M` | Pesado — maior capacidade, exige mais RAM e CPU |
+| Preset | Provedor | Params | Arquivo | Perfil |
+| --- | --- | --- | --- | --- |
+| `qwen3.5-0.8b-q4_k_m` | Qwen (Alibaba) | 0.8B | 508 MB | Ultra leve — ideal para baixa RAM ou testes rápidos |
+| `qwen3.5-2b-q4_k_m` | Qwen (Alibaba) | 2B | 1.222 MB | Leve — rápido em CPU com boa qualidade |
+| `qwen3.5-4b-q4_k_m` | Qwen (Alibaba) | 4B | 2.614 MB | **Padrão equilibrado** — recomendado para 8–16 GB RAM |
+| `qwen3.5-9b-q4_k_m` | Qwen (Alibaba) | 9B | 5.417 MB | Pesado — maior capacidade, exige mais RAM e CPU |
+| `llama-3.2-1b-instruct-q4_k_m` | Meta | 1B | 770 MB | Muito leve e rápido para máquinas modestas |
+| `llama-3.2-3b-instruct-q4_k_m` | Meta | 3B | 1.926 MB | Equilibrado — comparativo direto com Qwen 3.5 4B |
+| `gemma-4-e2b-it-q4_k_m` | Google DeepMind | E2B | 2.963 MB | Multilíngue moderno e eficiente |
+| `gemma-4-e4b-it-q4_k_m` | Google DeepMind | E4B | 4.747 MB | Alta qualidade entre modelos pequenos |
+| `smollm3-3b-q4_k_m` | Hugging Face | 3B | 1.827 MB | Aberto e multilíngue, bom seguimento de instruções |
+| `phi-4-mini-instruct-q4_k_m` | Microsoft | 3.8B | 2.376 MB | Raciocínio compacto |
+| `granite-4.2-3b-q4_k_m` | IBM | 3B | 2.140 MB | Corporativo multilíngue (inclui português) |
+| `granite-4.2-8b-q4_k_m` | IBM | 8B | 5.100 MB | Maior precisão, exige bastante RAM |
+| `ministral-3-3b-instruct-q4_k_m` | Mistral AI | 3B | 2.048 MB | Multilíngue eficiente |
+| `lfm3-1.7b-q4_k_m` | Liquid AI | 1.7B | 1.049 MB | Compacto e rápido |
 
-Para adicionar novos modelos ou quantizações (ex: `Q5_K_M`), basta incluir uma nova entrada no dicionário `MODEL_PRESETS` em `core/services/llm.py` informando `repo_id` e `filename`.
+Para adicionar novos modelos, inclua uma nova entrada em `MODEL_PRESETS` informando `repo_id`, `filename`, `file_size_mb` e mantendo `quantization = "Q4_K_M"`. O título do modelo ativo aparece no cabeçalho e pode ser alterado no diálogo **Alterar**, sempre com confirmação antes de baixar/carregar.
+
+---
 
 ---
 
@@ -139,12 +156,45 @@ Para adicionar novos modelos ou quantizações (ex: `Q5_K_M`), basta incluir uma
    - Núcleos físicos/lógicos detectados, RAM livre/total do sistema e RAM do processo Django.
    - Status do modelo carregado na RAM (tamanho `.gguf` em disco, RAM antes/depois do load, tempo de carregamento, `n_threads` e `n_ctx`).
 3. **Experimento 1 — Impacto do tamanho do modelo (`0.8B` vs `4B` vs `9B`):**
-   - Selecione `Qwen 3.5 0.8B (Q4_K_M)` e clique em **Carregar modelo na RAM**. Observe o descarregamento explícito (`del` + `gc.collect()`) do modelo anterior e o novo uso de RAM.
+   - Clique no modelo no cabeçalho (**Alterar**), escolha `Qwen 3.5 0.8B (Q4_K_M)` e confirme em **Confirmar e carregar modelo**. Observe o descarregamento explícito (`del` + `gc.collect()`) do modelo anterior e o novo uso de RAM.
    - Execute uma análise no Modo Usuário e repita com `4B` e `9B`.
-4. **Experimento 2 — Impacto da quantização (`Q4_K_M` vs `Q8_0`):**
-   - Compare `Qwen 3.5 4B (Q4_K_M)` com `Qwen 3.5 4B (Q8_0)` no comparativo agregado do SQLite (RAM ocupada vs `tokens/s`).
+4. **Experimento 2 — Comparação entre famílias na mesma quantização (`Q4_K_M`):**
+   - Rode a aba **Avaliação** (ou `manage.py benchmark`) com Qwen 3.5, Llama 3.2, Gemma 4, SmolLM3, Phi-4 Mini, Granite 4.2, Ministral 3 e LFM3 para comparar alucinação, score de qualidade, RAM e `tokens/s` com a mesma quantização.
 5. **Experimento 3 — Escalonamento de threads (`n_threads`):**
    - Teste o mesmo modelo com `n_threads = 2`, `4` e `n_threads = núcleos físicos` para observar na tabela de histórico o ganho (ou saturação por largura de banda de memória) em `tokens/s`.
+
+---
+
+## Experiência de Uso, Tema e Consentimento
+
+- **Modo claro e escuro:** botão no cabeçalho alterna o tema (também respeita `prefers-color-scheme` na primeira visita).
+- **Animações acessíveis:** transições, shimmer e spinners são desativados/reduzidos quando o sistema pede `prefers-reduced-motion`.
+- **Loading e skeleton:** análise, carregamento de modelo, busca local e benchmark usam skeleton no formato do conteúdo final + mensagens de progresso em etapas.
+- **Diálogos de confirmação:** toda ação destrutiva ou que mexe no computador — baixar/carregar modelo, descarregar da RAM, apagar histórico, procurar modelos locais, copiar arquivo para o cache e rodar benchmark — abre um `<dialog>` acessível antes de executar. Nada é baixado automaticamente durante uma análise.
+- **Busca local consentida:** o botão **Procurar modelos no computador** só varre pastas conhecidas (`~/Downloads`, `~/Documents`, `~/Models`, `~/Modelos`, `~/.cache/huggingface`, `~/.cache/lm-studio`, `~/.ollama/models` e `models_cache`) depois da confirmação e procura apenas arquivos `.gguf`. A importação só copia arquivos compatíveis com o catálogo, sem mover o original.
+- **Assets:** logo `Ai brain` do Flaticon (Upnow Graphic) e ícones de interface do Lucide; créditos no rodapé.
+
+---
+
+## Avaliação de Qualidade e Alucinação
+
+A aba **Avaliação** (e o comando `benchmark`) executa uma bateria determinística com **24 casos em português brasileiro** (banco, escola, saúde, governo, trabalho, golpes, informativos, utilidades, condomínio, entregas etc.). A pontuação mede: resumo esperado, presença/ausência correta de passos, grounding de trechos, ausência de telefones/links/termos inventados, termos explicados e velocidade.
+
+```bash
+# Listar casos da bateria
+.venv/bin/python manage.py benchmark --listar-casos
+
+# Rodar um modelo (sem baixar nada; usa apenas cache local)
+.venv/bin/python manage.py benchmark --modelos qwen3.5-4b-q4_k_m
+
+# Rodar vários modelos e permitir downloads explicitamente
+.venv/bin/python manage.py benchmark --modelos qwen3.5-4b-q4_k_m,llama-3.2-3b-instruct-q4_k_m --baixar
+
+# Todos os modelos do catálogo Q4_K_M
+.venv/bin/python manage.py benchmark --modelos todos --baixar
+```
+
+O ranking e os casos detalhados ficam salvos no SQLite (`BenchmarkExecucao`) e aparecem na aba de avaliação da interface.
 
 ---
 

@@ -25,7 +25,12 @@ from .metrics import (
     get_process_ram_mb,
     get_system_hardware_info,
 )
-from .model_presets import DEFAULT_N_CTX, DEFAULT_PRESET_KEY, MODEL_PRESETS
+from .model_presets import (
+    DEFAULT_N_CTX,
+    DEFAULT_PRESET_KEY,
+    MODEL_PRESETS,
+    REQUIRED_QUANTIZATION,
+)
 
 try:
     from huggingface_hub import hf_hub_download
@@ -41,12 +46,18 @@ __all__ = [
     "DEFAULT_N_CTX",
     "DEFAULT_PRESET_KEY",
     "MODEL_PRESETS",
+    "REQUIRED_QUANTIZATION",
     "InferenceMetrics",
     "LLMManager",
+    "ModelDownloadRequiredError",
     "ModelLoadMetrics",
     "get_process_ram_mb",
     "get_system_hardware_info",
 ]
+
+
+class ModelDownloadRequiredError(RuntimeError):
+    """Erro usado quando a análise precisa de um modelo ainda não baixado."""
 
 
 class LLMManager:
@@ -99,10 +110,16 @@ class LLMManager:
         value = fallback if n_ctx is None else int(n_ctx)
         return max(512, min(value, 32768))
 
-    def ensure_model_file(self, preset_key: str) -> tuple[Path, bool, float]:
+    def ensure_model_file(
+        self,
+        preset_key: str,
+        allow_download: bool = True,
+    ) -> tuple[Path, bool, float]:
         """Garante que o arquivo .gguf exista em `./models_cache/`.
 
-        Retorna `(caminho_arquivo, foi_baixado, tempo_download_s)`.
+        Retorna `(caminho_arquivo, foi_baixado, tempo_download_s)`. Quando
+        `allow_download` é `False`, nunca acessa a internet: exige que o arquivo
+        já esteja em cache e levanta `ModelDownloadRequiredError` caso contrário.
         """
         if preset_key not in MODEL_PRESETS:
             raise ValueError(f"Preset de modelo desconhecido: '{preset_key}'.")
@@ -112,6 +129,13 @@ class LLMManager:
 
         if local_path.exists() and local_path.stat().st_size > 0:
             return local_path, False, 0.0
+
+        if not allow_download:
+            raise ModelDownloadRequiredError(
+                f"O modelo {preset['name']} ({preset['quantization']}) ainda não está "
+                "no computador. Abra 'Alterar modelo' no topo da página e confirme "
+                "o download antes de analisar uma mensagem."
+            )
 
         if hf_hub_download is None:
             raise RuntimeError(
@@ -194,6 +218,7 @@ class LLMManager:
         n_threads: int | None = None,
         n_ctx: int | None = None,
         force_reload: bool = False,
+        allow_download: bool = True,
     ) -> ModelLoadMetrics:
         """Carrega um preset na RAM (deve ser chamado com `self._lock` adquirido)."""
         if preset_key not in MODEL_PRESETS:
@@ -212,7 +237,9 @@ class LLMManager:
         ):
             return self._load_metrics
 
-        model_path, was_downloaded, download_time_s = self.ensure_model_file(preset_key)
+        model_path, was_downloaded, download_time_s = self.ensure_model_file(
+            preset_key, allow_download=allow_download
+        )
         file_size_mb = round(model_path.stat().st_size / (1024 * 1024), 2)
 
         # Libera explicitamente o modelo anterior antes de alocar o próximo.
@@ -258,6 +285,7 @@ class LLMManager:
         n_threads: int | None = None,
         n_ctx: int | None = None,
         force_reload: bool = False,
+        allow_download: bool = True,
     ) -> ModelLoadMetrics:
         """Garante download/cache, descarrega o modelo anterior e carrega o novo."""
         with self._lock:
@@ -266,6 +294,7 @@ class LLMManager:
                 n_threads=n_threads,
                 n_ctx=n_ctx,
                 force_reload=force_reload,
+                allow_download=allow_download,
             )
 
     def _supports_chat_template_kwargs(self) -> bool:
@@ -288,14 +317,20 @@ class LLMManager:
         response_format: dict[str, Any] | None = None,
         temperature: float = 0.15,
         max_tokens: int = 1024,
+        allow_download: bool = False,
     ) -> tuple[str, InferenceMetrics]:
-        """Executa inferência em chat garantindo exclusividade na CPU via Lock."""
+        """Executa inferência em chat garantindo exclusividade na CPU via Lock.
+
+        Por padrão não baixa modelos durante a análise: o download exige ação
+        explícita do usuário (consentimento) na tela de escolha de modelo.
+        """
         with self._lock:
             if self._llm is None:
                 self._load_unlocked(
                     preset_key=DEFAULT_PRESET_KEY,
                     n_threads=self._current_n_threads,
                     n_ctx=self._current_n_ctx,
+                    allow_download=allow_download,
                 )
 
             kwargs: dict[str, Any] = {
@@ -386,10 +421,26 @@ class LLMManager:
                     }
                 )
 
+            selected_key = self._current_preset_key or DEFAULT_PRESET_KEY
+            selected_preset = MODEL_PRESETS.get(selected_key, {})
+            selected_file = self.cache_dir / str(selected_preset.get("filename", ""))
+            selected_cached = (
+                bool(selected_preset.get("filename"))
+                and selected_file.exists()
+                and selected_file.stat().st_size > 0
+            )
+
             return {
                 "is_loaded": self._llm is not None,
                 "current_preset_key": self._current_preset_key,
                 "default_preset_key": DEFAULT_PRESET_KEY,
+                "selected_preset_key": selected_key,
+                "selected_model_name": selected_preset.get("name", selected_key),
+                "selected_quantization": selected_preset.get("quantization", "Q4_K_M"),
+                "selected_is_cached": selected_cached,
+                "loaded_model_name": (
+                    self._load_metrics.model_name if self._load_metrics else None
+                ),
                 "current_n_threads": self._current_n_threads,
                 "current_n_ctx": self._current_n_ctx,
                 "default_n_threads": self.default_n_threads(),

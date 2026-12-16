@@ -1,0 +1,8 @@
+<span class="status-dot {% if status.is_loaded %}status-dot-on{% elif status.selected_is_cached %}status-dot-cache{% else %}status-dot-off{% endif %}" aria-hidden="true"></span>
+<span class="model-pill-body">
+    <span class="model-pill-name">{{ status.selected_model_name }}</span>
+    <span class="model-pill-meta">
+        {{ status.selected_quantization }} ·
+        {% if status.is_loaded %}carregado em RAM{% elif status.selected_is_cached %}no cache local{% else %}download necessário{% endif %}
+    </span>
+</span>

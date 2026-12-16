@@ -1,22 +1,21 @@
-<div class="bg-white border-2 border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+<div class="card space-y">
+    <div class="section-head section-head-tight">
         <div>
-            <h3 class="text-lg font-extrabold text-slate-950">
-                Histórico de Execuções e Comparativo de Hardware (SQLite)
-            </h3>
-            <p class="text-sm text-slate-600">
-                Compare lado a lado RAM ocupada, tempo de carregamento e <code class="font-mono">tokens/s</code> entre modelos e quantizações.
-            </p>
+            <h3 class="section-title">Histórico de execuções e comparativo de hardware</h3>
+            <p class="section-subtitle">Compare lado a lado RAM ocupada, tempo de carregamento e <code>tokens/s</code> entre modelos.</p>
         </div>
-
         {% if historico %}
         <form hx-post="{% url 'core:limpar_historico' %}"
               hx-target="#painel-historico"
               hx-swap="innerHTML"
-              hx-confirm="Deseja apagar todo o histórico de métricas salvo no SQLite?">
+              hx-confirm="true"
+              data-confirm-title="Apagar todo o histórico?"
+              data-confirm-message="Todos os registros de análises e métricas salvos no SQLite serão apagados permanentemente. Esta ação não pode ser desfeita."
+              data-confirm-ok="Apagar histórico"
+              data-confirm-danger="true">
             {% csrf_token %}
-            <button type="submit"
-                    class="px-4 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-rose-50 hover:border-rose-300 text-slate-800 hover:text-rose-900 text-sm font-bold transition-colors">
+            <button type="submit" class="btn btn-danger-soft btn-sm">
+                <span class="icon icon-trash-2" aria-hidden="true"></span>
                 Limpar histórico
             </button>
         </form>
@@ -24,42 +23,27 @@
     </div>
 
     {% if feedback_historico %}
-    <div class="bg-emerald-50 border border-emerald-400 rounded-xl p-3 text-sm text-emerald-950 font-semibold">
-        {{ feedback_historico }}
+    <div class="alert alert-success" role="status">
+        <span class="alert-icon"><span class="icon icon-circle-check" aria-hidden="true"></span></span>
+        <div><p>{{ feedback_historico }}</p></div>
     </div>
     {% endif %}
 
     {% if comparativo %}
     <div>
-        <h4 class="text-sm font-extrabold uppercase tracking-wide text-slate-700 mb-3">
-            Média Comparativa por Configuração
-        </h4>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <h4 class="subheading">Média comparativa por configuração</h4>
+        <div class="compare-grid">
             {% for item in comparativo %}
-            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="font-extrabold text-slate-950 text-sm">{{ item.modelo_nome }}</span>
-                    <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-800 text-xs font-bold">
-                        {{ item.quantizacao }} · {{ item.n_threads }}T
-                    </span>
+            <div class="compare-card">
+                <div class="compare-head">
+                    <strong>{{ item.modelo_nome }}</strong>
+                    <span class="badge badge-muted">{{ item.quantizacao }} · {{ item.n_threads }}T</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2 text-xs pt-1">
-                    <div>
-                        <span class="text-slate-600">Média tok/s:</span>
-                        <strong class="block text-sm text-sky-900">{{ item.media_tokens_s|floatformat:2 }}</strong>
-                    </div>
-                    <div>
-                        <span class="text-slate-600">Média RAM:</span>
-                        <strong class="block text-sm text-slate-900">{{ item.media_ram_mb|floatformat:1 }} MB</strong>
-                    </div>
-                    <div>
-                        <span class="text-slate-600">Load médio:</span>
-                        <strong class="text-slate-800">{{ item.media_load_s|floatformat:2 }}s</strong>
-                    </div>
-                    <div>
-                        <span class="text-slate-600">Execuções:</span>
-                        <strong class="text-slate-800">{{ item.total_execucoes }}</strong>
-                    </div>
+                <div class="compare-stats">
+                    <div><span>Média tok/s</span><strong>{{ item.media_tokens_s|floatformat:2 }}</strong></div>
+                    <div><span>Média RAM</span><strong>{{ item.media_ram_mb|floatformat:1 }} MB</strong></div>
+                    <div><span>Load médio</span><strong>{{ item.media_load_s|floatformat:2 }}s</strong></div>
+                    <div><span>Execuções</span><strong>{{ item.total_execucoes }}</strong></div>
                 </div>
             </div>
             {% endfor %}
@@ -68,43 +52,44 @@
     {% endif %}
 
     {% if historico %}
-    <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-sm">
+    <div class="table-wrap">
+        <table class="data-table">
             <thead>
-                <tr class="border-b-2 border-slate-200 text-slate-700">
-                    <th class="py-2.5 pr-3 font-extrabold">Data/Hora</th>
-                    <th class="py-2.5 pr-3 font-extrabold">Mensagem</th>
-                    <th class="py-2.5 pr-3 font-extrabold">Modelo</th>
-                    <th class="py-2.5 pr-3 font-extrabold">Quant.</th>
-                    <th class="py-2.5 pr-3 font-extrabold">Threads</th>
-                    <th class="py-2.5 pr-3 font-extrabold">RAM (MB)</th>
-                    <th class="py-2.5 pr-3 font-extrabold">Load (s)</th>
-                    <th class="py-2.5 pr-3 font-extrabold">Infer. (s)</th>
-                    <th class="py-2.5 pr-3 font-extrabold">Tokens</th>
-                    <th class="py-2.5 font-extrabold">tok/s</th>
+                <tr>
+                    <th>Data/Hora</th>
+                    <th>Mensagem</th>
+                    <th>Modelo</th>
+                    <th>Quant.</th>
+                    <th>Threads</th>
+                    <th>RAM (MB)</th>
+                    <th>Load (s)</th>
+                    <th>Infer. (s)</th>
+                    <th>Tokens</th>
+                    <th>tok/s</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-200">
+            <tbody>
                 {% for row in historico %}
-                <tr class="hover:bg-slate-50">
-                    <td class="py-2.5 pr-3 whitespace-nowrap text-slate-600">{{ row.criado_em|date:"d/m H:i:s" }}</td>
-                    <td class="py-2.5 pr-3 max-w-xs truncate text-slate-800" title="{{ row.texto_original }}">{{ row.texto_original|truncatechars:45 }}</td>
-                    <td class="py-2.5 pr-3 font-bold text-slate-900 whitespace-nowrap">{{ row.modelo_nome }}</td>
-                    <td class="py-2.5 pr-3 whitespace-nowrap">{{ row.quantizacao }}</td>
-                    <td class="py-2.5 pr-3">{{ row.n_threads }}</td>
-                    <td class="py-2.5 pr-3 font-mono">{{ row.ram_processo_mb|floatformat:1 }}</td>
-                    <td class="py-2.5 pr-3 font-mono">{{ row.tempo_carregamento_s|floatformat:2 }}</td>
-                    <td class="py-2.5 pr-3 font-mono">{{ row.tempo_inferencia_s|floatformat:2 }}</td>
-                    <td class="py-2.5 pr-3 font-mono">{{ row.tokens_gerados }}</td>
-                    <td class="py-2.5 font-mono font-extrabold text-sky-900">{{ row.tokens_por_segundo|floatformat:2 }}</td>
+                <tr>
+                    <td class="nowrap muted-text">{{ row.criado_em|date:"d/m H:i:s" }}</td>
+                    <td class="cell-message" title="{{ row.texto_original }}">{{ row.texto_original|truncatechars:45 }}</td>
+                    <td class="nowrap"><strong>{{ row.modelo_nome }}</strong></td>
+                    <td class="nowrap">{{ row.quantizacao }}</td>
+                    <td>{{ row.n_threads }}</td>
+                    <td class="mono">{{ row.ram_processo_mb|floatformat:1 }}</td>
+                    <td class="mono">{{ row.tempo_carregamento_s|floatformat:2 }}</td>
+                    <td class="mono">{{ row.tempo_inferencia_s|floatformat:2 }}</td>
+                    <td class="mono">{{ row.tokens_gerados }}</td>
+                    <td class="mono strong-accent">{{ row.tokens_por_segundo|floatformat:2 }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
     {% else %}
-    <p class="text-sm text-slate-600 py-4 text-center border border-dashed border-slate-300 rounded-xl">
-        Nenhuma análise salva no SQLite ainda. Execute testes no Modo Usuário com diferentes modelos para comparar o desempenho aqui.
-    </p>
+    <div class="empty-state empty-state-compact">
+        <span class="empty-icon"><span class="icon icon-history" aria-hidden="true"></span></span>
+        <p>Nenhuma análise salva no SQLite ainda. Execute testes no Modo Usuário com diferentes modelos para comparar o desempenho aqui.</p>
+    </div>
     {% endif %}
 </div>

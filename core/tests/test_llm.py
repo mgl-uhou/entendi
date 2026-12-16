@@ -10,7 +10,13 @@ from unittest.mock import patch
 from django.test import TestCase
 
 from core.services.analyzer import ANALYSIS_JSON_SCHEMA, analyze_message
-from core.services.llm import DEFAULT_PRESET_KEY, LLMManager
+from core.services.llm import (
+    DEFAULT_PRESET_KEY,
+    MODEL_PRESETS,
+    REQUIRED_QUANTIZATION,
+    LLMManager,
+    ModelDownloadRequiredError,
+)
 from core.tests.fakes import FakeLlama
 
 
@@ -30,6 +36,23 @@ class LLMManagerTests(TestCase):
         m1 = LLMManager.get_instance()
         m2 = LLMManager.get_instance()
         self.assertIs(m1, m2)
+
+    def test_catalogo_tem_varios_modelos_e_todos_usam_q4_k_m(self):
+        self.assertGreaterEqual(len(MODEL_PRESETS), 12)
+        self.assertIn(DEFAULT_PRESET_KEY, MODEL_PRESETS)
+        for key, preset in MODEL_PRESETS.items():
+            with self.subTest(preset=key):
+                self.assertEqual(preset["quantization"], REQUIRED_QUANTIZATION)
+                self.assertTrue(preset["repo_id"])
+                self.assertTrue(preset["filename"].lower().endswith(".gguf"))
+                self.assertGreater(preset["file_size_mb"], 0)
+
+    def test_inferencia_nao_baixa_modelo_ausente_sem_consentimento(self):
+        manager = LLMManager(cache_dir=self.cache_dir)
+        with self.assertRaises(ModelDownloadRequiredError):
+            manager.generate_chat_completion(
+                [{"role": "user", "content": "teste"}],
+            )
 
     def test_download_cache_and_explicit_unload_on_swap(self):
         manager = LLMManager(cache_dir=self.cache_dir)

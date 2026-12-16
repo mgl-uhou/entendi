@@ -1,0 +1,54 @@
+<div class="stack">
+    <div class="inline-note">
+        <span class="icon icon-folder-search" aria-hidden="true"></span>
+        <div>
+            <strong>{{ total_encontrados }} arquivo(s) .gguf encontrado(s).</strong>
+            <span>Pastas verificadas: {{ pastas_verificadas|join:", " }}</span>
+        </div>
+    </div>
+
+    {% if modelos_locais %}
+    <div class="local-model-list">
+        {% for item in modelos_locais %}
+        <div class="local-model-card">
+            <div class="local-model-info">
+                <div class="local-model-title">
+                    <span class="icon icon-hard-drive" aria-hidden="true"></span>
+                    <strong>{{ item.filename }}</strong>
+                    <span class="badge badge-muted">{{ item.size_mb|floatformat:1 }} MB</span>
+                    {% if item.in_cache %}
+                    <span class="badge badge-success">Já está no cache</span>
+                    {% elif item.matched_preset_key %}
+                    <span class="badge badge-accent">Compatível: {{ item.matched_model_name }}</span>
+                    {% else %}
+                    <span class="badge badge-warning">Fora do catálogo atual</span>
+                    {% endif %}
+                </div>
+                <code class="path-code">{{ item.path }}</code>
+            </div>
+            {% if item.matched_preset_key and not item.in_cache %}
+            <form hx-post="{% url 'core:importar_modelo_local' %}"
+                  hx-target="#local-models-feedback"
+                  hx-swap="innerHTML"
+                  hx-confirm="true"
+                  data-confirm-title="Copiar este modelo para o cache do Entendi?"
+                  data-confirm-message="O arquivo {{ item.filename }} ({{ item.size_mb|floatformat:1 }} MB) será copiado de sua pasta atual para models_cache/. O arquivo original não será movido nem alterado. Deseja copiar?"
+                  data-confirm-ok="Copiar arquivo">
+                {% csrf_token %}
+                <input type="hidden" name="path" value="{{ item.path }}">
+                <button type="submit" class="btn btn-secondary btn-sm">
+                    <span class="icon icon-copy" aria-hidden="true"></span>
+                    Importar para o cache
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state empty-state-compact">
+        <span class="empty-icon"><span class="icon icon-search" aria-hidden="true"></span></span>
+        <p>Nenhum arquivo <code>.gguf</code> foi encontrado nessas pastas. Você ainda pode baixar um modelo pelo botão “Alterar” no topo.</p>
+    </div>
+    {% endif %}
+</div>

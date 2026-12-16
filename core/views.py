@@ -1,4 +1,4 @@
-"""Views Django + HTMX para o Entendi (Modo Usuário e Modo Técnico)."""
+"""Views Django + HTMX para o Entendi (Modo Usuário, Técnico e Avaliação)."""
 
 from __future__ import annotations
 
@@ -11,27 +11,58 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
 from .content import EXEMPLOS_MENSAGENS
-from .models import AnaliseHistorico
+from .models import AnaliseHistorico, BenchmarkExecucao
 from .services import (
+    BENCHMARK_CASES,
     AnalysisError,
     LLMManager,
+    ModelDownloadRequiredError,
     analyze_message,
     build_history_context,
+    get_scan_roots,
+    import_local_model,
+    run_benchmark,
+    scan_local_gguf_models,
 )
 
 logger = logging.getLogger(__name__)
 
 
+def _get_benchmark_context() -> dict[str, Any]:
+    """Contexto da aba de avaliação (última execução e metadados dos casos)."""
+    ultima = BenchmarkExecucao.objects.first()
+    categorias = sorted({case.categoria for case in BENCHMARK_CASES})
+    return {
+        "benchmark_execucao": ultima,
+        "benchmark_resultado": ultima.resultado_json if ultima else None,
+        "benchmark_ranking": ultima.ranking_json if ultima else [],
+        "benchmark_total_casos": len(BENCHMARK_CASES),
+        "benchmark_categorias": categorias,
+    }
+
+
 @require_GET
 def index(request: HttpRequest) -> HttpResponse:
-    """Página principal com abas de Modo Usuário e Modo Técnico / Arquitetura."""
+    """Página principal com abas de Usuário, Técnico / Arquitetura e Avaliação."""
     manager = LLMManager.get_instance()
     context: dict[str, Any] = {
         "exemplos": EXEMPLOS_MENSAGENS,
         "status": manager.get_status(),
         **build_history_context(),
+        **_get_benchmark_context(),
     }
     return render(request, "core/index.html", context)
+
+
+@require_GET
+def modelo_header(request: HttpRequest) -> HttpResponse:
+    """Retorna o indicador compacto do modelo ativo exibido no cabeçalho."""
+    manager = LLMManager.get_instance()
+    return render(
+        request,
+        "core/partials/model_header.html",
+        {"status": manager.get_status()},
+    )
 
 
 @require_POST
@@ -52,6 +83,12 @@ def analisar_mensagem(request: HttpRequest) -> HttpResponse:
             request,
             "core/partials/analysis_result.html",
             {"erro": str(exc)},
+        )
+    except ModelDownloadRequiredError as exc:
+        return render(
+            request,
+            "core/partials/analysis_result.html",
+            {"erro": str(exc), "acao_necessaria": "abrir_modelo"},
         )
     except AnalysisError as exc:
         logger.warning("Erro ao interpretar resposta do LLM: %s", exc)
@@ -124,7 +161,11 @@ def modelo_status(request: HttpRequest) -> HttpResponse:
 
 @require_POST
 def carregar_modelo(request: HttpRequest) -> HttpResponse:
-    """Baixa (se necessário) e carrega o preset selecionado na RAM."""
+    """Baixa (se necessário) e carrega o preset selecionado na RAM.
+
+    A interface só dispara este endpoint depois que o usuário confirma o
+    diálogo de consentimento (download, uso de disco, RAM e CPU).
+    """
     manager = LLMManager.get_instance()
     preset_key = (request.POST.get("preset_key") or "").strip()
     n_threads_raw = request.POST.get("n_threads")
@@ -141,6 +182,7 @@ def carregar_modelo(request: HttpRequest) -> HttpResponse:
             n_threads=n_threads,
             n_ctx=n_ctx,
             force_reload=True,
+            allow_download=True,
         )
         origem = (
             f"baixado do Hugging Face em {load_metrics.download_time_s:.2f}s"
@@ -149,8 +191,7 @@ def carregar_modelo(request: HttpRequest) -> HttpResponse:
         )
         feedback_sucesso = (
             f"Modelo {load_metrics.model_name} ({load_metrics.quantization}) {origem}. "
-            f"Load em {load_metrics.load_time_s:.2f}s com "
-            f"{load_metrics.n_threads} threads "
+            f"Load em {load_metrics.load_time_s:.2f}s com {load_metrics.n_threads} threads "
             f"(Δ RAM: {load_metrics.ram_delta_mb:+.1f} MB)."
         )
     except (ValueError, RuntimeError) as exc:
@@ -159,7 +200,7 @@ def carregar_modelo(request: HttpRequest) -> HttpResponse:
         logger.exception("Erro ao carregar modelo %s", preset_key)
         feedback_erro = f"Erro ao baixar ou inicializar o modelo: {exc}"
 
-    return render(
+    response = render(
         request,
         "core/partials/model_status.html",
         {
@@ -168,6 +209,8 @@ def carregar_modelo(request: HttpRequest) -> HttpResponse:
             "feedback_erro": feedback_erro,
         },
     )
+    response["HX-Trigger"] = json.dumps({"modelStatusUpdated": True})
+    return response
 
 
 @require_POST
@@ -184,12 +227,137 @@ def descarregar_modelo(request: HttpRequest) -> HttpResponse:
     else:
         feedback_sucesso = "Nenhum modelo estava carregado na RAM no momento."
 
-    return render(
+    response = render(
         request,
         "core/partials/model_status.html",
         {
             "status": manager.get_status(),
             "feedback_sucesso": feedback_sucesso,
+        },
+    )
+    response["HX-Trigger"] = json.dumps({"modelStatusUpdated": True})
+    return response
+
+
+@require_POST
+def buscar_modelos_locais(request: HttpRequest) -> HttpResponse:
+    """Procura arquivos .gguf no computador após confirmação explícita."""
+    roots = get_scan_roots()
+    encontrados = scan_local_gguf_models(roots=roots)
+    return render(
+        request,
+        "core/partials/local_models_result.html",
+        {
+            "modelos_locais": encontrados,
+            "total_encontrados": len(encontrados),
+            "pastas_verificadas": [str(path) for path in roots],
+        },
+    )
+
+
+@require_POST
+def importar_modelo_local(request: HttpRequest) -> HttpResponse:
+    """Copia um .gguf encontrado para o cache local após confirmação."""
+    caminho = (request.POST.get("path") or "").strip()
+    manager = LLMManager.get_instance()
+    feedback_erro: str | None = None
+    feedback_sucesso: str | None = None
+    try:
+        resultado = import_local_model(
+            caminho,
+            roots=get_scan_roots(),
+            cache_dir=manager.cache_dir,
+        )
+        if resultado["already_cached"]:
+            feedback_sucesso = (
+                f"O arquivo {resultado['filename']} já está disponível no cache "
+                "local do Entendi."
+            )
+        else:
+            feedback_sucesso = (
+                f"Arquivo {resultado['filename']} copiado para o cache local. "
+                "Agora você pode carregar este modelo na RAM."
+            )
+    except (ValueError, OSError) as exc:
+        feedback_erro = f"Não foi possível importar o arquivo: {exc}"
+
+    response = render(
+        request,
+        "core/partials/local_import_feedback.html",
+        {"feedback_sucesso": feedback_sucesso, "feedback_erro": feedback_erro},
+    )
+    response["HX-Trigger"] = json.dumps({"modelStatusUpdated": True})
+    return response
+
+
+@require_POST
+def executar_benchmark(request: HttpRequest) -> HttpResponse:
+    """Executa a bateria de testes nos modelos escolhidos e persiste o resultado."""
+    presets = [
+        key.strip() for key in request.POST.getlist("preset_keys") if key.strip()
+    ]
+    if not presets:
+        return render(
+            request,
+            "core/partials/benchmark_result.html",
+            {
+                "benchmark_erro": (
+                    "Selecione pelo menos um modelo para executar a avaliação."
+                )
+            },
+        )
+
+    try:
+        limite_raw = request.POST.get("limite_casos")
+        repeticoes_raw = request.POST.get("repeticoes")
+        limite = int(limite_raw) if limite_raw else None
+        repeticoes = max(1, min(int(repeticoes_raw), 3)) if repeticoes_raw else 1
+    except ValueError:
+        return render(
+            request,
+            "core/partials/benchmark_result.html",
+            {"benchmark_erro": "Parâmetros numéricos inválidos na avaliação."},
+        )
+
+    try:
+        resultado = run_benchmark(
+            preset_keys=presets,
+            limite=limite,
+            repeats=repeticoes,
+            allow_download=True,
+        )
+    except ValueError as exc:
+        return render(
+            request,
+            "core/partials/benchmark_result.html",
+            {"benchmark_erro": str(exc)},
+        )
+    except Exception as exc:  # pragma: no cover - falha real de runtime
+        logger.exception("Erro ao executar benchmark")
+        return render(
+            request,
+            "core/partials/benchmark_result.html",
+            {"benchmark_erro": f"Erro ao executar a avaliação: {exc}"},
+        )
+
+    execucao = BenchmarkExecucao.objects.create(
+        modelos_avaliados=presets,
+        total_casos=resultado["total_casos"],
+        repeticoes=resultado["repeticoes"],
+        resultado_json=resultado,
+        ranking_json=resultado["ranking"],
+    )
+    return render(
+        request,
+        "core/partials/benchmark_result.html",
+        {
+            "benchmark_resultado": resultado,
+            "benchmark_ranking": resultado["ranking"],
+            "benchmark_execucao": execucao,
+            "benchmark_total_casos": len(BENCHMARK_CASES),
+            "benchmark_categorias": sorted(
+                {case.categoria for case in BENCHMARK_CASES}
+            ),
         },
     )
 

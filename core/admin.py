@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import AnaliseHistorico
+from .models import AnaliseHistorico, BenchmarkExecucao
 
 
 @admin.register(AnaliseHistorico)
@@ -21,3 +21,16 @@ class AnaliseHistoricoAdmin(admin.ModelAdmin):
     list_filter = ("modelo_nome", "quantizacao", "n_threads")
     search_fields = ("texto_original", "preset_key", "modelo_nome")
     readonly_fields = ("criado_em",)
+
+
+@admin.register(BenchmarkExecucao)
+class BenchmarkExecucaoAdmin(admin.ModelAdmin):
+    list_display = ("criado_em", "total_casos", "repeticoes")
+    readonly_fields = (
+        "criado_em",
+        "modelos_avaliados",
+        "total_casos",
+        "repeticoes",
+        "resultado_json",
+        "ranking_json",
+    )
