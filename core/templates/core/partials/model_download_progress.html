@@ -1,0 +1,47 @@
+{% if download_feedback %}
+<div class="alert {% if download_feedback_nivel == 'danger' %}alert-danger{% elif download_feedback_nivel == 'success' %}alert-success{% else %}alert-warning{% endif %}"
+     role="status">
+    <span class="alert-icon">
+        <span class="icon {% if download_feedback_nivel == 'danger' %}icon-circle-alert{% else %}icon-circle-check{% endif %}" aria-hidden="true"></span>
+    </span>
+    <div><p>{{ download_feedback }}</p></div>
+</div>
+{% elif job %}
+<div class="job-progress-panel"
+     id="download-progress-panel"
+     hx-get="{% url 'core:baixar_modelo_progresso' %}"
+     hx-trigger="every 800ms"
+     hx-target="#modelo-download-progresso"
+     hx-swap="innerHTML"
+     role="status"
+     aria-live="polite">
+    <div class="loading-head">
+        <span class="spinner" aria-hidden="true"></span>
+        <div>
+            <strong>{{ job.step }}</strong>
+            <span class="loading-sub">
+                {{ job.downloaded_mb|floatformat:1 }} MB de {{ job.total_mb|floatformat:1 }} MB
+            </span>
+        </div>
+    </div>
+    <div class="job-progress-row">
+        <div class="progress-track progress-track-lg"
+             role="progressbar"
+             aria-label="Progresso do download"
+             aria-valuemin="0"
+             aria-valuemax="100"
+             aria-valuenow="{{ job.progress_percent_int }}">
+            <span class="progress-bar progress-bar-determinate" style="width: {{ job.progress_css }}%"></span>
+        </div>
+        <strong class="progress-percent">{{ job.progress_percent_int }}%</strong>
+    </div>
+    <div class="job-progress-meta">
+        <span>Tempo decorrido: <strong>{{ job.elapsed_label }}</strong></span>
+        {% if job.eta_label %}
+        <span>Tempo restante estimado: <strong>~{{ job.eta_label }}</strong></span>
+        {% else %}
+        <span>Calculando tempo restante...</span>
+        {% endif %}
+    </div>
+</div>
+{% endif %}

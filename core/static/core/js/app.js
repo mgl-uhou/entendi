@@ -135,6 +135,30 @@
         updateCharCount();
     }
 
+    /* ---------------- Catálogo de modelos: baixar x carregar na RAM ---------------- */
+    function updateModelActionButtons() {
+        const form = document.getElementById("form-modelos");
+        if (!form) return;
+        const selected = form.querySelector('input[name="preset_key"]:checked');
+        if (!selected) return;
+        const cached = selected.dataset.modelCached === "true";
+        const downloadBtn = document.getElementById("btn-baixar-modelo");
+        const loadBtn = document.getElementById("btn-carregar-modelo");
+        if (downloadBtn) downloadBtn.hidden = cached;
+        if (loadBtn) loadBtn.disabled = !cached;
+    }
+
+    document.addEventListener("change", (event) => {
+        if (
+            event.target &&
+            event.target.matches &&
+            event.target.matches('#form-modelos input[name="preset_key"]')
+        ) {
+            updateModelActionButtons();
+        }
+    });
+    updateModelActionButtons();
+
     /* ---------------- Diálogos ---------------- */
     function openDialog(dialog) {
         if (!dialog) return;
@@ -247,12 +271,20 @@
             );
             if (selected) {
                 const name = selected.dataset.modelName || "modelo";
-                const size = selected.dataset.modelSize || "?";
                 const ram = selected.dataset.modelRam || "?";
-                const cached = selected.dataset.modelCached === "true";
-                message = cached
-                    ? `O modelo ${name} já está em cache local. Ele será alocado na RAM (~${ram}) e substituirá qualquer modelo carregado agora.`
-                    : `O modelo ${name} ainda não está em cache. Serão baixados cerca de ${size} MB do Hugging Face e alocados ~${ram} de RAM. O download e o uso de memória só acontecem após sua confirmação.`;
+                message = `O modelo ${name} será alocado na RAM (~${ram}) e substituirá qualquer modelo carregado agora. O arquivo precisa já estar baixado no cache local.`;
+            }
+        }
+
+        if (element.id === "btn-baixar-modelo") {
+            const form = element.closest("form");
+            const selected = form
+                ? form.querySelector('input[name="preset_key"]:checked')
+                : null;
+            if (selected) {
+                const name = selected.dataset.modelName || "modelo";
+                const size = selected.dataset.modelSize || "?";
+                message = `O modelo ${name} (~${size} MB) será baixado do Hugging Face para o cache local. O download só começa após sua confirmação.`;
             }
         }
 
@@ -388,6 +420,7 @@
             delete target.dataset.previousHtml;
             delete target.dataset.loading;
         }
+        updateModelActionButtons();
         const element = event.detail.elt;
         if (element && element.id === "form-modelos") {
             const feedback = document.querySelector("#painel-modelo .alert");

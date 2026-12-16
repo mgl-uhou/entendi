@@ -1,0 +1,63 @@
+<div class="job-progress-panel"
+     id="benchmark-progress-panel"
+     hx-get="{% url 'core:benchmark_progress' %}"
+     hx-trigger="every 1s"
+     hx-target="#benchmark-resultado"
+     hx-swap="innerHTML"
+     role="status"
+     aria-live="polite">
+    <div class="job-progress-head">
+        <div class="loading-head">
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+                <strong>
+                    {% if job.cancel_requested %}
+                    Parando avaliação e revertendo alterações...
+                    {% else %}
+                    {{ job.step }}
+                    {% endif %}
+                </strong>
+                <span class="loading-sub">
+                    {{ job.completed_steps }} de {{ job.total_steps }} etapa(s) concluída(s)
+                </span>
+            </div>
+        </div>
+        {% if job.cancel_requested or not job.is_active %}
+        <button type="button" class="btn btn-danger-soft btn-sm" disabled>
+            Parando...
+        </button>
+        {% else %}
+        <button type="button"
+                class="btn btn-danger-soft btn-sm"
+                id="btn-parar-benchmark"
+                hx-post="{% url 'core:parar_benchmark' %}"
+                hx-target="#benchmark-resultado"
+                hx-swap="innerHTML"
+                hx-disabled-elt="this">
+            Parar avaliação
+        </button>
+        {% endif %}
+    </div>
+    <div class="job-progress-row">
+        <div class="progress-track progress-track-lg"
+             role="progressbar"
+             aria-label="Progresso da avaliação"
+             aria-valuemin="0"
+             aria-valuemax="100"
+             aria-valuenow="{{ job.progress_percent_int }}">
+            <span class="progress-bar progress-bar-determinate" style="width: {{ job.progress_css }}%"></span>
+        </div>
+        <strong class="progress-percent">{{ job.progress_percent_int }}%</strong>
+    </div>
+    <div class="job-progress-meta">
+        <span>Tempo decorrido: <strong>{{ job.elapsed_label }}</strong></span>
+        {% if job.eta_label %}
+        <span>Tempo restante estimado: <strong>~{{ job.eta_label }}</strong></span>
+        {% else %}
+        <span>Estimativa: aguardando o primeiro caso concluir...</span>
+        {% endif %}
+    </div>
+    <p class="loading-sub">
+        Se você parar, a avaliação é cancelada, nenhum resultado parcial é salvo e o modelo anterior é restaurado.
+    </p>
+</div>

@@ -32,10 +32,8 @@
                     <div class="example-row" aria-labelledby="sugestoes-label">
                         {% for ex in exemplos %}
                         <button type="button" class="example-chip" data-example-id="{{ ex.id }}" onclick="preencherExemplo('{{ ex.id }}')">
-                            {% if ex.id == "banco" %}
-                            <span class="icon icon-banknote" aria-hidden="true"></span>
-                            {% elif ex.id == "escola" %}
-                            <span class="icon icon-graduation-cap" aria-hidden="true"></span>
+                            {% if ex.icone %}
+                            <span class="icon icon-{{ ex.icone }}" aria-hidden="true"></span>
                             {% else %}
                             <span class="icon icon-file-text" aria-hidden="true"></span>
                             {% endif %}
@@ -98,11 +96,15 @@
                 </form>
 
                 <div id="resultado-analise" class="result-area" aria-live="polite" aria-busy="false">
+                    {% if analysis_job and analysis_job.is_active %}
+                        {% include "core/partials/analysis_progress.html" with job=analysis_job %}
+                    {% else %}
                     <div class="empty-state">
                         <span class="empty-icon"><span class="icon icon-message-square" aria-hidden="true"></span></span>
                         <h3>A explicação aparecerá aqui em 4 blocos fáceis de ler</h3>
                         <p>Você verá o resumo, os passos (se houver), as palavras difíceis explicadas e os pontos de atenção.</p>
                     </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -270,7 +272,11 @@
     </section>
 
     <div id="benchmark-resultado" class="result-area" aria-live="polite">
-        {% include "core/partials/benchmark_result.html" %}
+        {% if benchmark_job and benchmark_job.is_active %}
+            {% include "core/partials/benchmark_progress.html" with job=benchmark_job %}
+        {% else %}
+            {% include "core/partials/benchmark_result.html" %}
+        {% endif %}
     </div>
 </section>
 

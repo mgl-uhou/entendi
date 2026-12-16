@@ -82,3 +82,29 @@ class AnalyzerValidationTests(TestCase):
         validated = validate_and_enrich_analysis(raw_data, original)
         self.assertEqual(validated["passos"], [])
         self.assertTrue(validated["validacao"]["todos_verificados"])
+
+    def test_validate_includes_risk_percentage_clamped_and_level(self):
+        original = "Mensagem de teste."
+        raw_data = {
+            "resumo": "Mensagem de teste.",
+            "passos": [],
+            "termos": [],
+            "pontos_incertos": [],
+            "risco_golpe": 85,
+        }
+        validated = validate_and_enrich_analysis(raw_data, original)
+        self.assertEqual(validated["risco_golpe"], 85)
+        self.assertEqual(validated["risco_nivel"], "alto")
+
+        raw_data["risco_golpe"] = 150
+        self.assertEqual(
+            validate_and_enrich_analysis(raw_data, original)["risco_golpe"], 100
+        )
+        raw_data["risco_golpe"] = -10
+        self.assertEqual(
+            validate_and_enrich_analysis(raw_data, original)["risco_golpe"], 0
+        )
+        raw_data.pop("risco_golpe")
+        validated_default = validate_and_enrich_analysis(raw_data, original)
+        self.assertEqual(validated_default["risco_golpe"], 0)
+        self.assertEqual(validated_default["risco_nivel"], "baixo")

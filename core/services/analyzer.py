@@ -5,7 +5,9 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import threading
 import unicodedata
+from collections.abc import Callable
 from typing import Any
 
 from .input_extractors import BaseInputExtractor, PlainTextExtractor
@@ -46,8 +48,9 @@ ANALYSIS_JSON_SCHEMA: dict[str, Any] = {
             "maxItems": 3,
             "items": {"type": "string"},
         },
+        "risco_golpe": {"type": "integer"},
     },
-    "required": ["resumo", "passos", "termos", "pontos_incertos"],
+    "required": ["resumo", "passos", "termos", "pontos_incertos", "risco_golpe"],
     "additionalProperties": False,
 }
 
@@ -60,6 +63,10 @@ SYSTEM_PROMPT = (
     "termos, explique com uma frase apenas palavras difíceis, técnicas, "
     "jurídicas, bancárias ou siglas presentes no texto. Em pontos_incertos, "
     "aponte ambiguidades, dados faltantes ou urgência; se não houver, use []. "
+    "Em risco_golpe, dê um inteiro de 0 a 100 para a probabilidade de a mensagem "
+    "ser golpe ou maliciosa, considerando apenas sinais presentes no texto "
+    "(pedido de senha/código, links suspeitos, urgência, pagamento a pessoa "
+    "física, dados pessoais ou promessa boa demais); use 0 se não houver sinais. "
     "Seja breve: resumo até 2 frases, no máximo 4 passos, 4 termos e 3 pontos "
     "incertos. Responda apenas com JSON válido no esquema pedido, sem texto "
     "fora do JSON."
@@ -235,11 +242,26 @@ def validate_and_enrich_analysis(
 
     pontos_incertos = [str(item).strip() for item in raw_incertos if str(item).strip()]
 
+    raw_risco = raw_data.get("risco_golpe", 0)
+    try:
+        risco_golpe = int(round(float(raw_risco)))
+    except (TypeError, ValueError):
+        risco_golpe = 0
+    risco_golpe = max(0, min(100, risco_golpe))
+    if risco_golpe >= 70:
+        risco_nivel = "alto"
+    elif risco_golpe >= 40:
+        risco_nivel = "moderado"
+    else:
+        risco_nivel = "baixo"
+
     return {
         "resumo": resumo,
         "passos": validated_passos,
         "termos": validated_termos,
         "pontos_incertos": pontos_incertos,
+        "risco_golpe": risco_golpe,
+        "risco_nivel": risco_nivel,
         "validacao": {
             "total_passos": len(validated_passos),
             "passos_verificados": verified_count,
@@ -254,6 +276,8 @@ def analyze_message(
     llm_manager: LLMManager | None = None,
     extractor: BaseInputExtractor | None = None,
     temperature: float = 0.15,
+    cancel_event: threading.Event | None = None,
+    token_callback: Callable[[int], None] | None = None,
 ) -> tuple[dict[str, Any], InferenceMetrics]:
     """Extrai o texto, executa a IA local com JSON Schema e valida a resposta."""
     text_extractor = extractor or PlainTextExtractor()
@@ -268,15 +292,20 @@ def analyze_message(
         },
     ]
 
-    raw_output, metrics = manager.generate_chat_completion(
-        messages=messages,
-        response_format={
+    completion_kwargs: dict[str, Any] = {
+        "messages": messages,
+        "response_format": {
             "type": "json_object",
             "schema": ANALYSIS_JSON_SCHEMA,
         },
-        temperature=temperature,
-        max_tokens=512,
-    )
+        "temperature": temperature,
+        "max_tokens": 512,
+    }
+    if cancel_event is not None:
+        completion_kwargs["cancel_event"] = cancel_event
+    if token_callback is not None:
+        completion_kwargs["token_callback"] = token_callback
+    raw_output, metrics = manager.generate_chat_completion(**completion_kwargs)
 
     parsed_json = extract_json_payload(raw_output)
     validated_result = validate_and_enrich_analysis(parsed_json, original_text)

@@ -10,6 +10,7 @@ A pontuação é determinística e não depende de outro LLM como juiz.
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
@@ -17,9 +18,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .analyzer import analyze_message
-from .llm import LLMManager
+from .llm import InferenceCancelled, LLMManager
 
 BENCHMARK_VERSION = "1.0"
+
+
+class BenchmarkCancelled(Exception):
+    """Cancelamento solicitado pelo usuário durante a avaliação."""
 
 
 @dataclass(frozen=True)
@@ -579,19 +584,44 @@ def run_benchmark(
     llm_manager: LLMManager | None = None,
     allow_download: bool = True,
     progress_callback: Callable[[str], None] | None = None,
+    on_progress: Callable[[dict[str, Any]], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> dict[str, Any]:
     """Executa a bateria completa para os modelos e casos selecionados."""
     cases = select_benchmark_cases(case_ids=case_ids, limite=limite)
     if not cases:
         raise ValueError("Nenhum caso de benchmark selecionado.")
 
+    preset_list = list(preset_keys)
     repetitions = max(1, int(repeats))
     manager = llm_manager or LLMManager.get_instance()
     resultados_por_modelo: list[dict[str, Any]] = []
+    total_steps = len(preset_list) * (len(cases) * repetitions + 1)
+    completed_steps = 0
 
-    for preset_key in preset_keys:
+    def check_cancel() -> None:
+        if cancel_event is not None and cancel_event.is_set():
+            raise BenchmarkCancelled("Avaliação cancelada pelo usuário.")
+
+    def emit(phase: str, step: str, **extra: Any) -> None:
+        if on_progress:
+            on_progress(
+                {
+                    "phase": phase,
+                    "step": step,
+                    "completed": completed_steps,
+                    "total": total_steps,
+                    **extra,
+                }
+            )
+
+    emit("start", "Preparando avaliação...")
+    for preset_key in preset_list:
+        check_cancel()
+        step = f"Carregando modelo {preset_key}..."
         if progress_callback:
-            progress_callback(f"Carregando modelo {preset_key}...")
+            progress_callback(step)
+        emit("loading_model", step, preset_key=preset_key)
         try:
             load_metrics = manager.load_model(
                 preset_key,
@@ -615,25 +645,54 @@ def run_benchmark(
                     },
                 }
             )
+            completed_steps += 1
+            emit(
+                "progress",
+                f"Falha ao carregar modelo {preset_key}; seguindo...",
+                preset_key=preset_key,
+            )
             continue
 
+        completed_steps += 1
         model_name = load_metrics.model_name
         quantization = load_metrics.quantization
+        emit(
+            "progress",
+            f"Modelo {model_name} carregado. Executando casos...",
+            preset_key=preset_key,
+        )
         case_results: list[dict[str, Any]] = []
 
         for repeat_index in range(repetitions):
-            for case in cases:
+            for case_index, case in enumerate(cases, start=1):
+                check_cancel()
+                step = (
+                    f"Avaliando {model_name} — {case.titulo} "
+                    f"({case_index}/{len(cases)}, repetição {repeat_index + 1})"
+                )
                 if progress_callback:
                     progress_callback(
                         f"Avaliando {model_name} — {case.id} "
                         f"({repeat_index + 1}/{repetitions})"
                     )
+                emit(
+                    "running_case",
+                    step,
+                    preset_key=preset_key,
+                    case_id=case.id,
+                    model_name=model_name,
+                )
                 try:
+                    analysis_kwargs: dict[str, Any] = {
+                        "llm_manager": manager,
+                        "temperature": 0.15,
+                    }
+                    if cancel_event is not None:
+                        analysis_kwargs["cancel_event"] = cancel_event
                     analysis_result, metrics = analyze_message(
-                        case.texto,
-                        llm_manager=manager,
-                        temperature=0.15,
+                        case.texto, **analysis_kwargs
                     )
+                    check_cancel()
                     evaluation = evaluate_benchmark_case(case, analysis_result)
                     case_results.append(
                         {
@@ -653,6 +712,10 @@ def run_benchmark(
                             "ram_mb": metrics.process_ram_mb,
                         }
                     )
+                except InferenceCancelled as exc:
+                    raise BenchmarkCancelled(
+                        "Avaliação cancelada pelo usuário."
+                    ) from exc
                 except Exception as exc:
                     case_results.append(
                         {
@@ -672,6 +735,15 @@ def run_benchmark(
                             "ram_mb": 0.0,
                         }
                     )
+                completed_steps += 1
+                emit(
+                    "case_done",
+                    f"Concluído: {case.titulo} ({completed_steps}/{total_steps})",
+                    preset_key=preset_key,
+                    case_id=case.id,
+                    model_name=model_name,
+                )
+        check_cancel()
 
         total = len(case_results)
         alucinacoes = sum(1 for item in case_results if item["alucinou"])

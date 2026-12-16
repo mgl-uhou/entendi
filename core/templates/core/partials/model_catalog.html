@@ -50,19 +50,45 @@
                     <input id="picker_n_ctx" name="n_ctx" type="number" min="512" max="32768" step="512" value="{{ status.current_n_ctx }}">
                 </label>
             </div>
-            <button id="btn-carregar-modelo" type="submit" class="btn btn-primary btn-lg">
+            <button id="btn-carregar-modelo"
+                    type="submit"
+                    class="btn btn-primary btn-lg"
+                    {% if not status.selected_is_cached %}disabled{% endif %}>
+                <span class="icon icon-bot" aria-hidden="true"></span>
+                Carregar na RAM
+            </button>
+            <button id="btn-baixar-modelo"
+                    type="button"
+                    class="btn btn-secondary btn-lg"
+                    hx-post="{% url 'core:baixar_modelo' %}"
+                    hx-include="#form-modelos"
+                    hx-target="#modelo-download-progresso"
+                    hx-swap="innerHTML"
+                    hx-disabled-elt="this"
+                    hx-confirm="true"
+                    data-confirm-title="Baixar este modelo?"
+                    data-confirm-message="O modelo selecionado será baixado do Hugging Face para o cache local. O download só começa após sua confirmação."
+                    data-confirm-ok="Baixar modelo"
+                    {% if status.selected_is_cached %}hidden{% endif %}>
                 <span class="icon icon-download" aria-hidden="true"></span>
-                Carregar modelo selecionado
+                Baixar modelo
             </button>
         </div>
 
         <div id="loading-modelo" class="loading-inline htmx-indicator" role="status">
             <span class="spinner" aria-hidden="true"></span>
-            <span data-loading-text>Preparando download e alocação na RAM...</span>
+            <span data-loading-text>Carregando modelo selecionado na RAM...</span>
         </div>
         <p class="dialog-note">
             <span class="icon icon-shield" aria-hidden="true"></span>
             Nada é baixado, copiado ou carregado na memória sem sua confirmação explícita.
+            Baixe o modelo primeiro e depois carregue na RAM.
         </p>
     </form>
+
+    <div id="modelo-download-progresso">
+        {% if download_job and download_job.is_active %}
+            {% include "core/partials/model_download_progress.html" with job=download_job %}
+        {% endif %}
+    </div>
 </div>

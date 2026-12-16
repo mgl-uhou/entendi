@@ -6,7 +6,17 @@
         <p>{{ benchmark_erro }}</p>
     </div>
 </div>
-{% elif benchmark_resultado %}
+{% else %}
+{% if benchmark_feedback %}
+<div class="alert {% if benchmark_feedback_nivel == 'danger' %}alert-danger{% else %}alert-warning{% endif %}" role="status">
+    <span class="alert-icon"><span class="icon {% if benchmark_feedback_nivel == 'danger' %}icon-circle-alert{% else %}icon-triangle-alert{% endif %}" aria-hidden="true"></span></span>
+    <div>
+        <h3>{% if benchmark_feedback_nivel == 'danger' %}Avaliação interrompida por erro{% else %}Avaliação interrompida{% endif %}</h3>
+        <p>{{ benchmark_feedback }}</p>
+    </div>
+</div>
+{% endif %}
+{% if benchmark_resultado %}
 <div class="result-stack">
     <div class="card">
         <div class="section-head section-head-tight">
@@ -116,4 +126,5 @@
     <h3>Nenhuma avaliação executada ainda</h3>
     <p>Selecione um ou mais modelos acima e execute a bateria para descobrir qual alucina menos e entrega as melhores respostas.</p>
 </div>
+{% endif %}
 {% endif %}

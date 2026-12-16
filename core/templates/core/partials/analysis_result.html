@@ -14,6 +14,32 @@
 </div>
 {% elif resultado %}
 <div class="result-stack">
+    <article class="risk-card risk-{{ resultado.risco_nivel|default:'baixo' }}" aria-label="Alerta de segurança">
+        <div class="risk-head">
+            <span class="risk-icon"><span class="icon icon-shield" aria-hidden="true"></span></span>
+            <div>
+                <p class="eyebrow">Alerta de segurança</p>
+                <h3>Probabilidade de ser golpe ou mensagem maliciosa</h3>
+            </div>
+            <strong class="risk-percent">{{ resultado.risco_golpe|default:0 }}%</strong>
+        </div>
+        <div class="progress-track risk-track"
+             role="progressbar"
+             aria-label="Probabilidade de golpe"
+             aria-valuemin="0"
+             aria-valuemax="100"
+             aria-valuenow="{{ resultado.risco_golpe|default:0 }}">
+            <span class="progress-bar progress-bar-determinate" style="width: {{ resultado.risco_golpe|default:0 }}%"></span>
+        </div>
+        {% if resultado.risco_nivel == "alto" %}
+        <p class="risk-text"><strong>Risco alto:</strong> há sinais fortes de golpe ou pedido malicioso. Não clique em links, não envie senhas ou códigos e confirme diretamente no aplicativo ou canal oficial.</p>
+        {% elif resultado.risco_nivel == "moderado" %}
+        <p class="risk-text"><strong>Atenção:</strong> a mensagem tem sinais que merecem cuidado. Confira o remetente e procure o canal oficial antes de agir.</p>
+        {% else %}
+        <p class="risk-text"><strong>Risco baixo:</strong> não encontramos sinais claros de golpe no texto, mas continue confirmando antes de compartilhar dados ou pagar.</p>
+        {% endif %}
+    </article>
+
     {% if not resultado.validacao.todos_verificados %}
     <div class="alert alert-warning" role="alert">
         <span class="alert-icon"><span class="icon icon-triangle-alert" aria-hidden="true"></span></span>

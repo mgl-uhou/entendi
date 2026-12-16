@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import gc
 import inspect
+import io
 import os
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -42,11 +44,53 @@ try:
 except ImportError:  # pragma: no cover - fallback defensivo
     Llama = None  # type: ignore[assignment]
 
+try:
+    from tqdm import tqdm as _base_tqdm
+except ImportError:  # pragma: no cover - fallback defensivo
+    _base_tqdm = None  # type: ignore[assignment]
+
+
+def _make_progress_tqdm(
+    progress_callback: Callable[[int, int], None],
+) -> type[Any] | None:
+    """Cria uma classe tqdm que reporta bytes baixados para um callback."""
+    if _base_tqdm is None:
+        return None
+
+    class _DownloadProgressTqdm(_base_tqdm):  # type: ignore[misc, valid-type]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            kwargs["file"] = io.StringIO()
+            kwargs["leave"] = False
+            kwargs["disable"] = False
+            super().__init__(*args, **kwargs)
+
+        def _report(self) -> None:
+            try:
+                total = int(self.total or 0)
+                current = int(self.n or 0)
+                if total >= 1024 * 1024:
+                    progress_callback(max(0, min(current, total)), total)
+            except Exception:
+                pass
+
+        def update(self, n: int = 1) -> bool | None:  # type: ignore[override]
+            result = super().update(n)
+            self._report()
+            return result
+
+        def close(self) -> None:
+            self._report()
+            super().close()
+
+    return _DownloadProgressTqdm
+
+
 __all__ = [
     "DEFAULT_N_CTX",
     "DEFAULT_PRESET_KEY",
     "MODEL_PRESETS",
     "REQUIRED_QUANTIZATION",
+    "InferenceCancelled",
     "InferenceMetrics",
     "LLMManager",
     "ModelDownloadRequiredError",
@@ -58,6 +102,10 @@ __all__ = [
 
 class ModelDownloadRequiredError(RuntimeError):
     """Erro usado quando a análise precisa de um modelo ainda não baixado."""
+
+
+class InferenceCancelled(RuntimeError):
+    """Interrupção solicitada durante a geração de tokens."""
 
 
 class LLMManager:
@@ -114,6 +162,7 @@ class LLMManager:
         self,
         preset_key: str,
         allow_download: bool = True,
+        progress_callback: Callable[[int, int], None] | None = None,
     ) -> tuple[Path, bool, float]:
         """Garante que o arquivo .gguf exista em `./models_cache/`.
 
@@ -143,18 +192,39 @@ class LLMManager:
             )
 
         t0 = time.perf_counter()
-        downloaded_path = hf_hub_download(
-            repo_id=preset["repo_id"],
-            filename=preset["filename"],
-            local_dir=str(self.cache_dir),
+        tqdm_class = (
+            _make_progress_tqdm(progress_callback) if progress_callback else None
         )
+        download_kwargs: dict[str, Any] = {
+            "repo_id": preset["repo_id"],
+            "filename": preset["filename"],
+            "local_dir": str(self.cache_dir),
+        }
+        if tqdm_class is not None:
+            download_kwargs["tqdm_class"] = tqdm_class
+        downloaded_path = hf_hub_download(**download_kwargs)
         download_time_s = round(time.perf_counter() - t0, 3)
         resolved_path = Path(downloaded_path)
         if not resolved_path.exists() or resolved_path.stat().st_size == 0:
             raise RuntimeError(
                 f"Download de '{preset['filename']}' concluiu sem arquivo válido."
             )
+        if progress_callback:
+            file_size = resolved_path.stat().st_size
+            progress_callback(file_size, file_size)
         return resolved_path, True, download_time_s
+
+    def download_model_file(
+        self,
+        preset_key: str,
+        progress_callback: Callable[[int, int], None] | None = None,
+    ) -> tuple[Path, bool, float]:
+        """Baixa o arquivo .gguf para o cache local reportando progresso."""
+        return self.ensure_model_file(
+            preset_key,
+            allow_download=True,
+            progress_callback=progress_callback,
+        )
 
     def _create_llama(
         self,
@@ -311,6 +381,46 @@ class LLMManager:
             for param in sig.parameters.values()
         )
 
+    def _count_tokens(self, text: str) -> int:
+        try:
+            return len(
+                self._llm.tokenize(text.encode("utf-8"), add_bos=False, special=False)
+            )
+        except Exception:
+            return 0
+
+    def _generate_streaming_cancellable(
+        self,
+        kwargs: dict[str, Any],
+        cancel_event: threading.Event | None,
+        token_callback: Callable[[int], None] | None,
+    ) -> tuple[str, int]:
+        """Gera em streaming permitindo interromper e reportar tokens."""
+        stream_kwargs = {**kwargs, "stream": True}
+        chunks = self._llm.create_chat_completion(**stream_kwargs)
+        parts: list[str] = []
+        chunk_count = 0
+        try:
+            for chunk in chunks:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise InferenceCancelled("Geração cancelada pelo usuário.")
+                choices = chunk.get("choices") or []
+                if choices:
+                    delta = choices[0].get("delta") or {}
+                    delta_content = delta.get("content")
+                    if delta_content:
+                        parts.append(delta_content)
+                        chunk_count += 1
+                        if token_callback is not None:
+                            token_callback(chunk_count)
+        finally:
+            close_fn = getattr(chunks, "close", None)
+            if callable(close_fn):
+                close_fn()
+        content = "".join(parts)
+        completion_tokens = self._count_tokens(content) or chunk_count
+        return content, completion_tokens
+
     def generate_chat_completion(
         self,
         messages: list[dict[str, str]],
@@ -318,6 +428,8 @@ class LLMManager:
         temperature: float = 0.15,
         max_tokens: int = 512,
         allow_download: bool = False,
+        cancel_event: threading.Event | None = None,
+        token_callback: Callable[[int], None] | None = None,
     ) -> tuple[str, InferenceMetrics]:
         """Executa inferência em chat garantindo exclusividade na CPU via Lock.
 
@@ -346,22 +458,37 @@ class LLMManager:
             if self._supports_chat_template_kwargs():
                 kwargs["chat_template_kwargs"] = {"enable_thinking": False}
 
+            if cancel_event is not None and cancel_event.is_set():
+                raise InferenceCancelled("Geração cancelada pelo usuário.")
+
+            use_streaming = cancel_event is not None or token_callback is not None
             t0 = time.perf_counter()
-            response = self._llm.create_chat_completion(**kwargs)
-            elapsed_s = max(time.perf_counter() - t0, 1e-6)
+            if use_streaming:
+                content, completion_tokens = self._generate_streaming_cancellable(
+                    kwargs, cancel_event, token_callback
+                )
+                elapsed_s = max(time.perf_counter() - t0, 1e-6)
+                prompt_tokens = sum(
+                    self._count_tokens(str(message.get("content") or ""))
+                    for message in messages
+                )
+                total_tokens = prompt_tokens + completion_tokens
+            else:
+                response = self._llm.create_chat_completion(**kwargs)
+                elapsed_s = max(time.perf_counter() - t0, 1e-6)
+                choices = response.get("choices") or []
+                if not choices:
+                    raise RuntimeError(
+                        "O modelo não retornou nenhuma escolha de resposta."
+                    )
+                content = (choices[0].get("message") or {}).get("content") or ""
+                usage = response.get("usage") or {}
+                prompt_tokens = int(usage.get("prompt_tokens") or 0)
+                completion_tokens = int(usage.get("completion_tokens") or 0)
+                total_tokens = int(
+                    usage.get("total_tokens") or (prompt_tokens + completion_tokens)
+                )
             inference_time_s = round(elapsed_s, 3)
-
-            choices = response.get("choices") or []
-            if not choices:
-                raise RuntimeError("O modelo não retornou nenhuma escolha de resposta.")
-            content = (choices[0].get("message") or {}).get("content") or ""
-
-            usage = response.get("usage") or {}
-            prompt_tokens = int(usage.get("prompt_tokens") or 0)
-            completion_tokens = int(usage.get("completion_tokens") or 0)
-            total_tokens = int(
-                usage.get("total_tokens") or (prompt_tokens + completion_tokens)
-            )
             tokens_per_second = (
                 round(completion_tokens / elapsed_s, 2)
                 if completion_tokens > 0

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,6 +15,7 @@ from core.services.llm import (
     DEFAULT_PRESET_KEY,
     MODEL_PRESETS,
     REQUIRED_QUANTIZATION,
+    InferenceCancelled,
     LLMManager,
     ModelDownloadRequiredError,
 )
@@ -152,3 +154,46 @@ class LLMManagerTests(TestCase):
             {"type": "json_object", "schema": ANALYSIS_JSON_SCHEMA},
         )
         self.assertTrue(result["passos"][0]["verificado"])
+
+    def test_analyze_message_streaming_reports_token_progress(self):
+        manager = LLMManager(cache_dir=self.cache_dir)
+        cached_file = self.cache_dir / MODEL_PRESETS[DEFAULT_PRESET_KEY]["filename"]
+        cached_file.write_bytes(b"FAKE" * 512)
+        payload_json = json.dumps(
+            {
+                "resumo": "Resumo streaming.",
+                "passos": [],
+                "termos": [],
+                "pontos_incertos": [],
+                "risco_golpe": 10,
+            }
+        )
+        fake_llm = FakeLlama(response_content=payload_json)
+        seen_tokens: list[int] = []
+
+        with patch.object(manager, "_create_llama", return_value=fake_llm):
+            result, metrics = analyze_message(
+                "Mensagem de teste.",
+                llm_manager=manager,
+                token_callback=seen_tokens.append,
+            )
+
+        self.assertTrue(seen_tokens)
+        self.assertEqual(result["risco_golpe"], 10)
+        self.assertEqual(metrics.completion_tokens, 60)
+
+    def test_generate_chat_completion_cancel_event_aborts_before_streaming(self):
+        manager = LLMManager(cache_dir=self.cache_dir)
+        cached_file = self.cache_dir / MODEL_PRESETS[DEFAULT_PRESET_KEY]["filename"]
+        cached_file.write_bytes(b"FAKE" * 512)
+        fake_llm = FakeLlama(response_content="{}")
+        cancel_event = threading.Event()
+        cancel_event.set()
+
+        with patch.object(manager, "_create_llama", return_value=fake_llm):
+            with self.assertRaises(InferenceCancelled):
+                manager.generate_chat_completion(
+                    [{"role": "user", "content": "teste"}],
+                    cancel_event=cancel_event,
+                )
+        self.assertEqual(fake_llm.calls, [])

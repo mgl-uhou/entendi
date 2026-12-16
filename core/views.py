@@ -14,16 +14,19 @@ from .content import EXEMPLOS_MENSAGENS
 from .models import AnaliseHistorico, BenchmarkExecucao
 from .services import (
     BENCHMARK_CASES,
-    AnalysisError,
     LLMManager,
     ModelDownloadRequiredError,
-    analyze_message,
     build_history_context,
     get_scan_roots,
     import_local_model,
-    run_benchmark,
     scan_local_gguf_models,
 )
+from .services.analysis_jobs import AnalysisJobAlreadyRunningError
+from .services.analysis_jobs import job_manager as analysis_job_manager
+from .services.benchmark_jobs import BenchmarkJobAlreadyRunningError
+from .services.benchmark_jobs import job_manager as benchmark_job_manager
+from .services.download_jobs import DownloadJobAlreadyRunningError
+from .services.download_jobs import job_manager as download_job_manager
 
 logger = logging.getLogger(__name__)
 
@@ -48,20 +51,30 @@ def index(request: HttpRequest) -> HttpResponse:
     context: dict[str, Any] = {
         "exemplos": EXEMPLOS_MENSAGENS,
         "status": manager.get_status(),
+        "analysis_job": analysis_job_manager.snapshot(),
+        "benchmark_job": benchmark_job_manager.snapshot(),
+        "download_job": download_job_manager.snapshot(),
         **build_history_context(),
         **_get_benchmark_context(),
     }
     return render(request, "core/index.html", context)
 
 
+def _model_catalog_context() -> dict[str, Any]:
+    manager = LLMManager.get_instance()
+    return {
+        "status": manager.get_status(),
+        "download_job": download_job_manager.snapshot(),
+    }
+
+
 @require_GET
 def modelos_catalogo(request: HttpRequest) -> HttpResponse:
     """Retorna o catálogo da aba Modelos com o status atual atualizado."""
-    manager = LLMManager.get_instance()
     return render(
         request,
         "core/partials/model_catalog.html",
-        {"status": manager.get_status()},
+        _model_catalog_context(),
     )
 
 
@@ -76,59 +89,10 @@ def analise_pronto(request: HttpRequest) -> HttpResponse:
     )
 
 
-@require_POST
-def analisar_mensagem(request: HttpRequest) -> HttpResponse:
-    """Analisa a mensagem colada usando o LLM local e persiste no SQLite."""
-    texto = (request.POST.get("mensagem") or "").strip()
-    if not texto:
-        return render(
-            request,
-            "core/partials/analysis_result.html",
-            {"erro": "Cole ou digite uma mensagem antes de clicar em Explicar."},
-        )
-
-    try:
-        resultado, metrics = analyze_message(texto)
-    except ValueError as exc:
-        return render(
-            request,
-            "core/partials/analysis_result.html",
-            {"erro": str(exc)},
-        )
-    except ModelDownloadRequiredError as exc:
-        return render(
-            request,
-            "core/partials/analysis_result.html",
-            {"erro": str(exc), "acao_necessaria": "abrir_modelo"},
-        )
-    except AnalysisError as exc:
-        logger.warning("Erro ao interpretar resposta do LLM: %s", exc)
-        return render(
-            request,
-            "core/partials/analysis_result.html",
-            {
-                "erro": (
-                    "Não foi possível organizar a resposta deste modelo em formato "
-                    f"estruturado. Detalhe: {exc}"
-                )
-            },
-        )
-    except (
-        Exception
-    ) as exc:  # pragma: no cover - falhas inesperadas de runtime/download
-        logger.exception("Falha inesperada ao analisar mensagem")
-        return render(
-            request,
-            "core/partials/analysis_result.html",
-            {
-                "erro": (
-                    "Ocorreu um erro ao carregar ou executar o modelo local. "
-                    f"Verifique a aba Modelos e tente novamente. Detalhe: {exc}"
-                )
-            },
-        )
-
-    AnaliseHistorico.objects.create(
+def _persist_analysis(
+    resultado: dict[str, Any], metrics: Any, texto: str
+) -> AnaliseHistorico:
+    return AnaliseHistorico.objects.create(
         texto_original=texto,
         resultado_json=resultado,
         preset_key=metrics.preset_key,
@@ -144,13 +108,87 @@ def analisar_mensagem(request: HttpRequest) -> HttpResponse:
         tokens_por_segundo=metrics.tokens_per_second,
     )
 
+
+@require_POST
+def analisar_mensagem(request: HttpRequest) -> HttpResponse:
+    """Inicia a análise da mensagem em segundo plano com barra de progresso."""
+    texto = (request.POST.get("mensagem") or "").strip()
+    if not texto:
+        return render(
+            request,
+            "core/partials/analysis_result.html",
+            {"erro": "Cole ou digite uma mensagem antes de clicar em Explicar."},
+        )
+    if benchmark_job_manager.is_active():
+        return render(
+            request,
+            "core/partials/analysis_result.html",
+            {
+                "erro": (
+                    "A avaliação de modelos está usando a CPU agora. "
+                    "Aguarde terminar ou pare a avaliação antes de explicar."
+                )
+            },
+        )
+    try:
+        job = analysis_job_manager.start_job(texto)
+    except AnalysisJobAlreadyRunningError:
+        job = analysis_job_manager.snapshot()
+    if not job or job.get("status") != "running":
+        return _analysis_progress_response(request)
+    return render(
+        request,
+        "core/partials/analysis_progress.html",
+        {"job": job},
+    )
+
+
+@require_GET
+def analise_progresso(request: HttpRequest) -> HttpResponse:
+    """Retorna progresso percentual ou o resultado final da análise."""
+    return _analysis_progress_response(request)
+
+
+def _analysis_progress_response(request: HttpRequest) -> HttpResponse:
+    snap = analysis_job_manager.snapshot()
+    if snap is None:
+        return render(
+            request,
+            "core/partials/analysis_result.html",
+            {"erro": "Nenhuma explicação está em andamento no momento."},
+        )
+    if snap["status"] == "running":
+        return render(
+            request,
+            "core/partials/analysis_progress.html",
+            {"job": snap},
+        )
+
+    payload = analysis_job_manager.get_final_payload(snap["job_id"], _persist_analysis)
+    if payload is None:
+        return render(
+            request,
+            "core/partials/analysis_result.html",
+            {"erro": "A explicação não está mais disponível."},
+        )
+    if payload["status"] == "error":
+        return render(
+            request,
+            "core/partials/analysis_result.html",
+            {
+                "erro": payload.get("erro") or "Erro ao analisar a mensagem.",
+                "acao_necessaria": payload.get("acao_necessaria"),
+            },
+        )
+
+    metrics = payload.get("metrics")
     response = render(
         request,
         "core/partials/analysis_result.html",
         {
-            "resultado": resultado,
-            "metrics": metrics.to_dict(),
-            "texto_original": texto,
+            "resultado": payload.get("resultado"),
+            "metrics": metrics.to_dict() if metrics else None,
+            "texto_original": payload.get("texto_original"),
         },
     )
     response["HX-Trigger"] = json.dumps(
@@ -193,23 +231,21 @@ def carregar_modelo(request: HttpRequest) -> HttpResponse:
             n_threads=n_threads,
             n_ctx=n_ctx,
             force_reload=True,
-            allow_download=True,
-        )
-        origem = (
-            f"baixado do Hugging Face em {load_metrics.download_time_s:.2f}s"
-            if load_metrics.was_downloaded
-            else "carregado do cache local (./models_cache)"
+            allow_download=False,
         )
         feedback_sucesso = (
-            f"Modelo {load_metrics.model_name} ({load_metrics.quantization}) {origem}. "
+            f"Modelo {load_metrics.model_name} ({load_metrics.quantization}) "
+            f"carregado do cache local (./models_cache). "
             f"Load em {load_metrics.load_time_s:.2f}s com {load_metrics.n_threads} threads "
             f"(Δ RAM: {load_metrics.ram_delta_mb:+.1f} MB)."
         )
+    except ModelDownloadRequiredError as exc:
+        feedback_erro = f"Baixe o modelo antes de carregar na RAM. Detalhe: {exc}"
     except (ValueError, RuntimeError) as exc:
         feedback_erro = f"Não foi possível carregar o modelo: {exc}"
-    except Exception as exc:  # pragma: no cover - falhas de rede/disco/llama.cpp
+    except Exception as exc:  # pragma: no cover - falhas de llama.cpp
         logger.exception("Erro ao carregar modelo %s", preset_key)
-        feedback_erro = f"Erro ao baixar ou inicializar o modelo: {exc}"
+        feedback_erro = f"Erro ao inicializar o modelo na RAM: {exc}"
 
     response = render(
         request,
@@ -222,6 +258,103 @@ def carregar_modelo(request: HttpRequest) -> HttpResponse:
     )
     response["HX-Trigger"] = json.dumps({"modelStatusUpdated": True})
     return response
+
+
+@require_POST
+def baixar_modelo(request: HttpRequest) -> HttpResponse:
+    """Inicia o download do modelo selecionado com barra de progresso."""
+    preset_key = (request.POST.get("preset_key") or "").strip()
+    if not preset_key:
+        return render(
+            request,
+            "core/partials/model_download_progress.html",
+            {
+                "download_feedback": "Selecione um modelo para baixar.",
+                "download_feedback_nivel": "danger",
+            },
+        )
+    try:
+        job = download_job_manager.start_job(preset_key)
+    except DownloadJobAlreadyRunningError as exc:
+        current = download_job_manager.snapshot()
+        if current and current.get("preset_key") == preset_key:
+            return render(
+                request,
+                "core/partials/model_download_progress.html",
+                {"job": current},
+            )
+        return render(
+            request,
+            "core/partials/model_download_progress.html",
+            {
+                "download_feedback": str(exc),
+                "download_feedback_nivel": "warning",
+            },
+        )
+    except ValueError as exc:
+        return render(
+            request,
+            "core/partials/model_download_progress.html",
+            {
+                "download_feedback": str(exc),
+                "download_feedback_nivel": "danger",
+            },
+        )
+    return render(
+        request,
+        "core/partials/model_download_progress.html",
+        {"job": job},
+    )
+
+
+def _render_download_snapshot(
+    request: HttpRequest, snap: dict[str, Any] | None
+) -> HttpResponse:
+    if snap is None:
+        return render(
+            request,
+            "core/partials/model_download_progress.html",
+            {
+                "download_feedback": "Nenhum download está em andamento.",
+                "download_feedback_nivel": "warning",
+            },
+        )
+    if snap["status"] == "running":
+        return render(
+            request,
+            "core/partials/model_download_progress.html",
+            {"job": snap},
+        )
+    if snap["status"] == "done":
+        response = render(
+            request,
+            "core/partials/model_download_progress.html",
+            {
+                "download_feedback": (
+                    f"Modelo {snap['model_name']} baixado com sucesso. "
+                    "Agora clique em Carregar na RAM."
+                ),
+                "download_feedback_nivel": "success",
+            },
+        )
+        response["HX-Trigger"] = json.dumps({"modelStatusUpdated": True})
+        return response
+    return render(
+        request,
+        "core/partials/model_download_progress.html",
+        {
+            "download_feedback": (
+                f"Falha no download de {snap['model_name']}: {snap['error']}"
+            ),
+            "download_feedback_nivel": "danger",
+        },
+    )
+
+
+@require_GET
+def baixar_modelo_progresso(request: HttpRequest) -> HttpResponse:
+    """Retorna o progresso percentual do download em andamento."""
+    return _render_download_snapshot(request, download_job_manager.snapshot())
 
 
 @require_POST
@@ -301,9 +434,87 @@ def importar_modelo_local(request: HttpRequest) -> HttpResponse:
     return response
 
 
+def _persist_benchmark(
+    resultado: dict[str, Any], preset_keys: list[str]
+) -> BenchmarkExecucao:
+    modelos_avaliados = preset_keys or [
+        item.get("preset_key")
+        for item in resultado.get("modelos", [])
+        if item.get("preset_key")
+    ]
+    return BenchmarkExecucao.objects.create(
+        modelos_avaliados=modelos_avaliados,
+        total_casos=resultado.get("total_casos", 0),
+        repeticoes=resultado.get("repeticoes", 1),
+        resultado_json=resultado,
+        ranking_json=resultado.get("ranking", []),
+    )
+
+
+def _render_benchmark_snapshot(
+    request: HttpRequest, snap: dict[str, Any]
+) -> HttpResponse:
+    status = snap["status"]
+    if status in {"running", "cancelling"}:
+        return render(
+            request,
+            "core/partials/benchmark_progress.html",
+            {"job": snap},
+        )
+    if status == "done":
+        execucao_id = benchmark_job_manager.persist_result(
+            snap["job_id"], _persist_benchmark
+        )
+        execucao = (
+            BenchmarkExecucao.objects.filter(pk=execucao_id).first()
+            if execucao_id
+            else None
+        )
+        resultado = snap.get("result") or {}
+        response = render(
+            request,
+            "core/partials/benchmark_result.html",
+            {
+                "benchmark_resultado": resultado,
+                "benchmark_ranking": resultado.get("ranking", []),
+                "benchmark_execucao": execucao,
+                "benchmark_total_casos": len(BENCHMARK_CASES),
+                "benchmark_categorias": sorted(
+                    {case.categoria for case in BENCHMARK_CASES}
+                ),
+            },
+        )
+        response["HX-Trigger"] = json.dumps({"modelStatusUpdated": True})
+        return response
+    if status == "cancelled":
+        context = {
+            **_get_benchmark_context(),
+            "benchmark_feedback": (
+                "Avaliação interrompida. O resultado parcial foi descartado, "
+                "nada foi salvo no histórico e o modelo anterior foi restaurado."
+            ),
+            "benchmark_feedback_nivel": "warning",
+        }
+        response = render(request, "core/partials/benchmark_result.html", context)
+        response["HX-Trigger"] = json.dumps({"modelStatusUpdated": True})
+        return response
+    context = {
+        **_get_benchmark_context(),
+        "benchmark_feedback": (
+            "A avaliação foi interrompida por um erro: "
+            f"{snap.get('error') or 'erro desconhecido'}. "
+            "O resultado parcial foi descartado e o modelo anterior foi restaurado."
+        ),
+        "benchmark_feedback_nivel": "danger",
+    }
+    response = render(request, "core/partials/benchmark_result.html", context)
+    response["HX-Trigger"] = json.dumps({"modelStatusUpdated": True})
+    return response
+
+
 @require_POST
 def executar_benchmark(request: HttpRequest) -> HttpResponse:
-    """Executa a bateria de testes nos modelos escolhidos e persiste o resultado."""
+    """Inicia a bateria de testes em segundo plano com progresso percentual."""
     presets = [
         key.strip() for key in request.POST.getlist("preset_keys") if key.strip()
     ]
@@ -331,46 +542,62 @@ def executar_benchmark(request: HttpRequest) -> HttpResponse:
         )
 
     try:
-        resultado = run_benchmark(
+        snap = benchmark_job_manager.start_job(
             preset_keys=presets,
             limite=limite,
             repeats=repeticoes,
             allow_download=True,
         )
+    except BenchmarkJobAlreadyRunningError:
+        snap = benchmark_job_manager.snapshot()
+        if snap is None:
+            return render(
+                request,
+                "core/partials/benchmark_result.html",
+                {
+                    "benchmark_erro": (
+                        "Já existe uma avaliação em andamento. Aguarde ou pare a atual."
+                    )
+                },
+            )
     except ValueError as exc:
         return render(
             request,
             "core/partials/benchmark_result.html",
             {"benchmark_erro": str(exc)},
         )
-    except Exception as exc:  # pragma: no cover - falha real de runtime
-        logger.exception("Erro ao executar benchmark")
+    return render(
+        request,
+        "core/partials/benchmark_progress.html",
+        {"job": snap},
+    )
+
+
+@require_GET
+def benchmark_progress(request: HttpRequest) -> HttpResponse:
+    """Retorna o progresso percentual ou o resultado final da avaliação."""
+    snap = benchmark_job_manager.snapshot()
+    if snap is None:
         return render(
             request,
             "core/partials/benchmark_result.html",
-            {"benchmark_erro": f"Erro ao executar a avaliação: {exc}"},
+            _get_benchmark_context(),
         )
+    return _render_benchmark_snapshot(request, snap)
 
-    execucao = BenchmarkExecucao.objects.create(
-        modelos_avaliados=presets,
-        total_casos=resultado["total_casos"],
-        repeticoes=resultado["repeticoes"],
-        resultado_json=resultado,
-        ranking_json=resultado["ranking"],
-    )
-    return render(
-        request,
-        "core/partials/benchmark_result.html",
-        {
-            "benchmark_resultado": resultado,
-            "benchmark_ranking": resultado["ranking"],
-            "benchmark_execucao": execucao,
-            "benchmark_total_casos": len(BENCHMARK_CASES),
-            "benchmark_categorias": sorted(
-                {case.categoria for case in BENCHMARK_CASES}
-            ),
-        },
-    )
+
+@require_POST
+def parar_benchmark(request: HttpRequest) -> HttpResponse:
+    """Solicita interrupção da avaliação e desfaz alterações parciais."""
+    snap = benchmark_job_manager.request_cancel()
+    if snap is None:
+        context = {
+            **_get_benchmark_context(),
+            "benchmark_feedback": "Nenhuma avaliação está em andamento.",
+            "benchmark_feedback_nivel": "warning",
+        }
+        return render(request, "core/partials/benchmark_result.html", context)
+    return _render_benchmark_snapshot(request, snap)
 
 
 @require_GET

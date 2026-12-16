@@ -383,6 +383,110 @@ button {
     gap: 14px;
 }
 
+.risk-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 18px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.risk-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.risk-head > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.risk-head h3 {
+    font-size: 1rem;
+}
+
+.risk-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+}
+
+.risk-percent {
+    font-size: 1.7rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.risk-track {
+    height: 8px;
+}
+
+.risk-text {
+    font-size: 0.88rem;
+    color: var(--text);
+}
+
+.risk-baixo {
+    border-color: var(--border);
+    background: var(--success-soft);
+}
+
+.risk-baixo .risk-icon {
+    background: var(--surface);
+    color: var(--success);
+}
+
+.risk-baixo .risk-percent {
+    color: var(--success);
+}
+
+.risk-baixo .risk-track .progress-bar {
+    background: var(--success);
+}
+
+.risk-moderado {
+    border-color: var(--warning);
+    background: var(--warning-soft);
+}
+
+.risk-moderado .risk-icon {
+    background: var(--surface);
+    color: var(--warning);
+}
+
+.risk-moderado .risk-percent {
+    color: var(--warning);
+}
+
+.risk-moderado .risk-track .progress-bar {
+    background: var(--warning);
+}
+
+.risk-alto {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+}
+
+.risk-alto .risk-icon {
+    background: var(--surface);
+    color: var(--danger);
+}
+
+.risk-alto .risk-percent {
+    color: var(--danger);
+}
+
+.risk-alto .risk-track .progress-bar {
+    background: var(--danger);
+}
+
 .grid-2 {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -925,6 +1029,59 @@ input::placeholder {
     border-radius: inherit;
     background: var(--accent);
     animation: progress-slide 1.6s ease-in-out infinite;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.job-progress-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+
+.job-progress-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.job-progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.progress-track-lg {
+    height: 10px;
+    flex: 1;
+}
+
+.progress-bar-determinate {
+    width: 0%;
+    animation: none;
+    transition: width 0.35s ease;
+}
+
+.progress-percent {
+    min-width: 3.5ch;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9rem;
+}
+
+.job-progress-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    color: var(--muted);
+    font-size: 0.82rem;
 }
 
 .result-area {
