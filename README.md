@@ -143,7 +143,7 @@ Todos os modelos do catálogo usam a **mesma quantização (`Q4_K_M`)** para per
 | `ministral-3-3b-instruct-q4_k_m` | Mistral AI | 3B | 2.048 MB | Multilíngue eficiente |
 | `lfm3-1.7b-q4_k_m` | Liquid AI | 1.7B | 1.049 MB | Compacto e rápido |
 
-Para adicionar novos modelos, inclua uma nova entrada em `MODEL_PRESETS` informando `repo_id`, `filename`, `file_size_mb` e mantendo `quantization = "Q4_K_M"`. O título do modelo ativo aparece no cabeçalho e pode ser alterado no diálogo **Alterar**, sempre com confirmação antes de baixar/carregar.
+Para adicionar novos modelos, inclua uma nova entrada em `MODEL_PRESETS` informando `repo_id`, `filename`, `file_size_mb` e mantendo `quantization = "Q4_K_M"`. A escolha e o carregamento ficam na aba **Modelos** (ou no botão **Selecionar modelo** ao lado de **Explicar mensagem**), sempre com confirmação antes de baixar/carregar.
 
 ---
 
@@ -156,7 +156,7 @@ Para adicionar novos modelos, inclua uma nova entrada em `MODEL_PRESETS` informa
    - Núcleos físicos/lógicos detectados, RAM livre/total do sistema e RAM do processo Django.
    - Status do modelo carregado na RAM (tamanho `.gguf` em disco, RAM antes/depois do load, tempo de carregamento, `n_threads` e `n_ctx`).
 3. **Experimento 1 — Impacto do tamanho do modelo (`0.8B` vs `4B` vs `9B`):**
-   - Clique no modelo no cabeçalho (**Alterar**), escolha `Qwen 3.5 0.8B (Q4_K_M)` e confirme em **Confirmar e carregar modelo**. Observe o descarregamento explícito (`del` + `gc.collect()`) do modelo anterior e o novo uso de RAM.
+   - Abra a aba **Modelos**, escolha `Qwen 3.5 0.8B (Q4_K_M)` e confirme em **Carregar modelo selecionado**. Observe o descarregamento explícito (`del` + `gc.collect()`) do modelo anterior e o novo uso de RAM.
    - Execute uma análise no Modo Usuário e repita com `4B` e `9B`.
 4. **Experimento 2 — Comparação entre famílias na mesma quantização (`Q4_K_M`):**
    - Rode a aba **Avaliação** (ou `manage.py benchmark`) com Qwen 3.5, Llama 3.2, Gemma 4, SmolLM3, Phi-4 Mini, Granite 4.2, Ministral 3 e LFM3 para comparar alucinação, score de qualidade, RAM e `tokens/s` com a mesma quantização.

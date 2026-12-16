@@ -2236,3 +2236,14 @@ input::placeholder {
 .analysis-action .btn {
     align-self: flex-start;
 }
+
+.analysis-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.current-model-card {
+    padding: 14px;
+}

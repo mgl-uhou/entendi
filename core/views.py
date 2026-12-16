@@ -55,12 +55,12 @@ def index(request: HttpRequest) -> HttpResponse:
 
 
 @require_GET
-def modelo_header(request: HttpRequest) -> HttpResponse:
-    """Retorna o indicador compacto do modelo ativo exibido no cabeçalho."""
+def modelos_catalogo(request: HttpRequest) -> HttpResponse:
+    """Retorna o catálogo da aba Modelos com o status atual atualizado."""
     manager = LLMManager.get_instance()
     return render(
         request,
-        "core/partials/model_header.html",
+        "core/partials/model_catalog.html",
         {"status": manager.get_status()},
     )
 

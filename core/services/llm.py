@@ -133,8 +133,8 @@ class LLMManager:
         if not allow_download:
             raise ModelDownloadRequiredError(
                 f"O modelo {preset['name']} ({preset['quantization']}) ainda não está "
-                "no computador. Abra 'Alterar modelo' no topo da página e confirme "
-                "o download antes de analisar uma mensagem."
+                "no computador. Abra a aba 'Modelos' e confirme o download antes "
+                "de analisar uma mensagem."
             )
 
         if hf_hub_download is None:

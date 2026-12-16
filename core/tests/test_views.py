@@ -31,36 +31,41 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         response = self.client.get(reverse("core:index"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Usuário")
+        self.assertContains(response, "Modelos")
         self.assertContains(response, "Técnico")
         self.assertContains(response, "Avaliação")
         self.assertContains(response, "Aviso Bancário")
+        self.assertContains(response, "Sugestões")
         self.assertContains(response, "Qwen 3.5 4B")
         self.assertContains(response, "Q4_K_M")
         self.assertContains(response, 'data-theme="dark"')
         self.assertContains(response, 'id="confirm-dialog"')
-        self.assertContains(response, 'id="model-dialog"')
+        self.assertNotContains(response, 'id="model-dialog"')
+        self.assertNotContains(response, "O modelo em uso aparece no topo")
+        self.assertNotContains(response, "Selecione um modelo no topo")
         self.assertContains(response, 'id="tpl-skeleton-analysis"')
+        self.assertContains(response, "data-open-models-tab")
         self.assertContains(
             response, 'data-confirm-title="Carregar este modelo na RAM?"'
         )
         self.assertContains(
             response, 'data-confirm-title="Permitir busca por modelos no computador?"'
         )
-        self.assertContains(response, 'aria-describedby="model-not-ready-note"')
-        self.assertContains(response, "Selecione um modelo no topo (botão “Alterar”)")
 
-    def test_modelo_header_partial(self):
-        response = self.client.get(reverse("core:modelo_header"))
+    def test_modelos_catalogo_partial(self):
+        response = self.client.get(reverse("core:modelos_catalogo"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Qwen 3.5 4B")
         self.assertContains(response, "Q4_K_M")
-        self.assertContains(response, "download necessário")
+        self.assertContains(response, "Download necessário")
+        self.assertContains(response, 'id="form-modelos"')
 
     def test_analysis_action_desabilitado_sem_modelo_e_habilitado_com_modelo(self):
         sem_modelo = self.client.get(reverse("core:analise_pronto"))
         self.assertEqual(sem_modelo.status_code, 200)
         self.assertContains(sem_modelo, "disabled")
-        self.assertContains(sem_modelo, "Selecione um modelo no topo")
+        self.assertContains(sem_modelo, "Selecionar modelo")
+        self.assertNotContains(sem_modelo, "Selecione um modelo no topo")
 
         manager = LLMManager.get_instance()
         cached_file = manager.cache_dir / "Qwen3.5-4B-Q4_K_M.gguf"
@@ -78,7 +83,7 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         com_modelo = self.client.get(reverse("core:analise_pronto"))
         self.assertEqual(com_modelo.status_code, 200)
         self.assertNotContains(com_modelo, "disabled")
-        self.assertNotContains(com_modelo, "Selecione um modelo no topo")
+        self.assertIn("Selecionar modelo", com_modelo.content.decode())
 
     def test_analisar_mensagem_sem_modelo_em_cache_nao_baixa_sozinho(self):
         response = self.client.post(
@@ -87,7 +92,7 @@ class ViewsAndHistoryIntegrationTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "ainda não está no computador")
-        self.assertContains(response, "Escolher e carregar modelo")
+        self.assertContains(response, "Selecionar modelo")
         self.assertEqual(AnaliseHistorico.objects.count(), 0)
 
     def test_analisar_mensagem_empty_returns_friendly_error(self):

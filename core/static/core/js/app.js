@@ -80,10 +80,16 @@
 
     if (window.location.hash) {
         const initial = window.location.hash.replace("#", "");
-        if (["usuario", "tecnico", "avaliacao"].includes(initial)) {
+        if (["usuario", "modelos", "tecnico", "avaliacao"].includes(initial)) {
             activateTab(initial, false);
         }
     }
+
+    document.addEventListener("click", (event) => {
+        const trigger = event.target.closest("[data-open-models-tab]");
+        if (!trigger) return;
+        activateTab("modelos", true);
+    });
 
     /* ---------------- Exemplos e contador de caracteres ---------------- */
     let exemplosMap = {};
@@ -156,13 +162,6 @@
             button.addEventListener("click", () => closeDialog(dialog));
         });
     });
-
-    const modelDialog = document.getElementById("model-dialog");
-    document
-        .querySelectorAll("#btn-open-model, [data-open-model-dialog]")
-        .forEach((button) => {
-            button.addEventListener("click", () => openDialog(modelDialog));
-        });
 
     const confirmDialog = document.getElementById("confirm-dialog");
     const confirmTitle = document.getElementById("confirm-title");
@@ -349,34 +348,6 @@
         const source =
             element.closest && element.closest("form") ? element.closest("form") : element;
 
-        if (
-            source &&
-            source.id === "form-analise" &&
-            source.dataset.modelConfirmed !== "true"
-        ) {
-            const modelLoaded = Boolean(
-                document.querySelector("#header-model-slot .status-dot-on")
-            );
-            if (!modelLoaded) {
-                event.preventDefault();
-                const modelName =
-                    (
-                        document.querySelector("#header-model-slot .model-pill-name") ||
-                        { textContent: "modelo selecionado" }
-                    ).textContent.trim() || "modelo selecionado";
-                askConfirm({
-                    title: "Carregar o modelo na RAM para analisar?",
-                    message: `Nenhum modelo está carregado agora. Ao analisar, o modelo ${modelName} será alocado na memória RAM do computador. Nada será baixado da internet sem sua confirmação no botão “Alterar”.`,
-                    okText: "Carregar e analisar",
-                }).then((confirmed) => {
-                    if (!confirmed) return;
-                    source.dataset.modelConfirmed = "true";
-                    source.requestSubmit();
-                });
-                return;
-            }
-        }
-
         const config = skeletonConfig(element);
         if (config) {
             const target = document.querySelector(config.targetSelector);
@@ -418,7 +389,6 @@
                         : "success"
                 );
             }
-            closeDialog(modelDialog);
         }
     });
 
@@ -455,9 +425,6 @@
             : null;
         if (target) {
             target.setAttribute("aria-busy", "false");
-        }
-        if (source && source.id === "form-analise") {
-            delete source.dataset.modelConfirmed;
         }
     });
 

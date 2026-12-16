@@ -35,6 +35,10 @@
                     <span class="icon icon-message-square" aria-hidden="true"></span>
                     <span>Usuário</span>
                 </button>
+                <button type="button" class="mode-tab" id="tab-btn-modelos" data-tab-target="modelos" role="tab" aria-selected="false" aria-controls="tab-panel-modelos">
+                    <span class="icon icon-bot" aria-hidden="true"></span>
+                    <span>Modelos</span>
+                </button>
                 <button type="button" class="mode-tab" id="tab-btn-tecnico" data-tab-target="tecnico" role="tab" aria-selected="false" aria-controls="tab-panel-tecnico">
                     <span class="icon icon-cpu" aria-hidden="true"></span>
                     <span>Técnico</span>
@@ -46,16 +50,6 @@
             </nav>
 
             <div class="header-actions">
-                <button type="button" class="model-pill" id="btn-open-model" aria-haspopup="dialog" aria-controls="model-dialog" title="Alterar modelo local">
-                    <span id="header-model-slot" class="model-pill-content"
-                          hx-get="{% url 'core:modelo_header' %}"
-                          hx-trigger="modelStatusUpdated from:body"
-                          hx-swap="innerHTML">
-                        {% include "core/partials/model_header.html" %}
-                    </span>
-                    <span class="model-pill-change">Alterar</span>
-                </button>
-
                 <button type="button" class="icon-btn theme-toggle" id="btn-theme" aria-label="Alternar para tema claro" title="Alternar tema claro/escuro">
                     <span class="icon icon-sun icon-theme-sun" aria-hidden="true"></span>
                     <span class="icon icon-moon icon-theme-moon" aria-hidden="true"></span>
@@ -92,8 +86,6 @@
             </div>
         </div>
     </dialog>
-
-    {% include "core/partials/model_picker.html" %}
 
     <div id="global-live" class="sr-only" role="status" aria-live="polite"></div>
 

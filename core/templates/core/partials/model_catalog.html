@@ -1,0 +1,81 @@
+<div class="stack">
+    <div class="card current-model-card">
+        <div class="selected-model-card">
+            <span class="icon icon-bot" aria-hidden="true"></span>
+            <div>
+                <strong>{{ status.selected_model_name }}</strong>
+                <p>
+                    {{ status.selected_quantization }} ·
+                    {% if status.is_loaded %}carregado em RAM{% elif status.selected_is_cached %}disponível no cache local{% else %}ainda não baixado{% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <form id="form-modelos"
+          hx-post="{% url 'core:carregar_modelo' %}"
+          hx-target="#painel-modelo"
+          hx-swap="innerHTML"
+          hx-indicator="#loading-modelo"
+          hx-disabled-elt="#btn-carregar-modelo"
+          hx-confirm="true"
+          data-confirm-title="Carregar este modelo na RAM?"
+          data-confirm-message="Será usado espaço em disco (se o arquivo ainda não estiver em cache), internet para download e memória RAM do computador. Deseja continuar?"
+          data-confirm-ok="Confirmar e carregar"
+          data-skeleton-target="#painel-modelo"
+          data-skeleton-template="#tpl-skeleton-model">
+        {% csrf_token %}
+        <div class="model-grid">
+            {% for preset in status.presets %}
+            <label class="model-option {% if preset.is_active %}is-active{% endif %}">
+                <input type="radio"
+                       name="preset_key"
+                       value="{{ preset.key }}"
+                       data-model-name="{{ preset.name }}"
+                       data-model-size="{{ preset.file_size_mb|floatformat:0 }}"
+                       data-model-ram="{{ preset.ram_estimate }}"
+                       data-model-cached="{{ preset.is_cached|yesno:'true,false' }}"
+                       {% if status.selected_preset_key == preset.key %}checked{% endif %}>
+                <span class="model-option-body">
+                    <span class="model-option-top">
+                        <span class="model-option-title">{{ preset.name }}</span>
+                        {% if preset.recommended %}<span class="badge badge-accent">Padrão</span>{% endif %}
+                    </span>
+                    <span class="model-option-provider">{{ preset.provider }} · {{ preset.quantization }}</span>
+                    <span class="model-option-meta">{{ preset.file_size_mb|floatformat:0 }} MB · RAM {{ preset.ram_estimate }}</span>
+                    <span class="model-option-desc">{{ preset.profile }}</span>
+                    <span class="badge {% if preset.is_cached %}badge-success{% else %}badge-warning{% endif %}">
+                        {% if preset.is_cached %}Em cache local{% else %}Download necessário{% endif %}
+                    </span>
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+
+        <div class="dialog-footer-grid">
+            <div class="field-row">
+                <label class="field" for="picker_n_threads">
+                    <span>Threads de CPU</span>
+                    <input id="picker_n_threads" name="n_threads" type="number" min="1" max="{{ status.hardware.cpu_logical }}" value="{{ status.current_n_threads }}">
+                </label>
+                <label class="field" for="picker_n_ctx">
+                    <span>Janela de contexto</span>
+                    <input id="picker_n_ctx" name="n_ctx" type="number" min="512" max="32768" step="512" value="{{ status.current_n_ctx }}">
+                </label>
+            </div>
+            <button id="btn-carregar-modelo" type="submit" class="btn btn-primary btn-lg">
+                <span class="icon icon-download" aria-hidden="true"></span>
+                Carregar modelo selecionado
+            </button>
+        </div>
+
+        <div id="loading-modelo" class="loading-inline htmx-indicator" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <span data-loading-text>Preparando download e alocação na RAM...</span>
+        </div>
+        <p class="dialog-note">
+            <span class="icon icon-shield" aria-hidden="true"></span>
+            Nada é baixado, copiado ou carregado na memória sem sua confirmação explícita.
+        </p>
+    </form>
+</div>

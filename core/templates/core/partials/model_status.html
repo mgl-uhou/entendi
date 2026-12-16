@@ -56,7 +56,7 @@
             </dl>
 
             <div class="button-row">
-                <button type="button" class="btn btn-secondary" data-open-model-dialog>
+                <button type="button" class="btn btn-secondary" data-open-models-tab>
                     <span class="icon icon-refresh-cw" aria-hidden="true"></span>
                     Trocar modelo
                 </button>
@@ -79,12 +79,12 @@
             <p class="muted-text">
                 Nenhum modelo está alocado na RAM agora. Ao analisar uma mensagem no Modo Usuário,
                 o preset padrão (<strong>Qwen 3.5 4B Q4_K_M</strong>) será carregado se já estiver no cache;
-                para baixar ou trocar de modelo, use o botão abaixo com confirmação.
+                para baixar ou trocar de modelo, use a aba <strong>Modelos</strong> com confirmação.
             </p>
             <div class="button-row">
-                <button type="button" class="btn btn-primary" data-open-model-dialog>
+                <button type="button" class="btn btn-primary" data-open-models-tab>
                     <span class="icon icon-download" aria-hidden="true"></span>
-                    Escolher e carregar modelo
+                    Abrir aba de modelos
                 </button>
             </div>
             {% endif %}
@@ -136,12 +136,12 @@
     <div class="card">
         <div class="section-head section-head-tight">
             <div>
-                <h3 class="section-title">Modelo selecionado no cabeçalho</h3>
+                <h3 class="section-title">Modelo selecionado</h3>
                 <p class="section-subtitle">Cache local: <code>{{ status.cache_dir }}</code> · todos os presets usam Q4_K_M.</p>
             </div>
-            <button type="button" class="btn btn-secondary" data-open-model-dialog>
+            <button type="button" class="btn btn-secondary" data-open-models-tab>
                 <span class="icon icon-settings" aria-hidden="true"></span>
-                Alterar modelo e threads
+                Abrir aba de modelos
             </button>
         </div>
         <div class="selected-model-card">
