@@ -132,16 +132,9 @@ Todos os modelos do catálogo usam a **mesma quantização (`Q4_K_M`)** para per
 | `qwen3.5-2b-q4_k_m` | Qwen (Alibaba) | 2B | 1.222 MB | Leve — rápido em CPU com boa qualidade |
 | `qwen3.5-4b-q4_k_m` | Qwen (Alibaba) | 4B | 2.614 MB | **Padrão equilibrado** — recomendado para 8–16 GB RAM |
 | `qwen3.5-9b-q4_k_m` | Qwen (Alibaba) | 9B | 5.417 MB | Pesado — maior capacidade, exige mais RAM e CPU |
-| `llama-3.2-1b-instruct-q4_k_m` | Meta | 1B | 770 MB | Muito leve e rápido para máquinas modestas |
-| `llama-3.2-3b-instruct-q4_k_m` | Meta | 3B | 1.926 MB | Equilibrado — comparativo direto com Qwen 3.5 4B |
-| `gemma-4-e2b-it-q4_k_m` | Google DeepMind | E2B | 2.963 MB | Multilíngue moderno e eficiente |
-| `gemma-4-e4b-it-q4_k_m` | Google DeepMind | E4B | 4.747 MB | Alta qualidade entre modelos pequenos |
-| `smollm3-3b-q4_k_m` | Hugging Face | 3B | 1.827 MB | Aberto e multilíngue, bom seguimento de instruções |
-| `phi-4-mini-instruct-q4_k_m` | Microsoft | 3.8B | 2.376 MB | Raciocínio compacto |
-| `granite-4.2-3b-q4_k_m` | IBM | 3B | 2.140 MB | Corporativo multilíngue (inclui português) |
-| `granite-4.2-8b-q4_k_m` | IBM | 8B | 5.100 MB | Maior precisão, exige bastante RAM |
-| `ministral-3-3b-instruct-q4_k_m` | Mistral AI | 3B | 2.048 MB | Multilíngue eficiente |
-| `lfm3-1.7b-q4_k_m` | Liquid AI | 1.7B | 1.049 MB | Compacto e rápido |
+| `gemma-4-e2b-it-q4_k_m` | Google DeepMind | E2B | 2.963 MB | Compacto e eficiente — forte concorrente multilíngue |
+| `smollm3-3b-q4_k_m` | Hugging Face | 3B | 1.827 MB | Aberto e multilíngue, excelente seguimento de instruções |
+| `phi-4-mini-instruct-q4_k_m` | Microsoft | 3.8B | 2.376 MB | Raciocínio compacto — desafiante em estruturação JSON |
 
 Para adicionar novos modelos, inclua uma nova entrada em `MODEL_PRESETS` informando `repo_id`, `filename`, `file_size_mb` e mantendo `quantization = "Q4_K_M"`. A escolha e o carregamento ficam na aba **Modelos** (ou no botão **Selecionar modelo** ao lado de **Explicar mensagem**), sempre com confirmação antes de baixar/carregar.
 
@@ -159,7 +152,7 @@ Para adicionar novos modelos, inclua uma nova entrada em `MODEL_PRESETS` informa
    - Abra a aba **Modelos**, escolha `Qwen 3.5 0.8B (Q4_K_M)` e confirme em **Carregar modelo selecionado**. Observe o descarregamento explícito (`del` + `gc.collect()`) do modelo anterior e o novo uso de RAM.
    - Execute uma análise no Modo Usuário e repita com `4B` e `9B`.
 4. **Experimento 2 — Comparação entre famílias na mesma quantização (`Q4_K_M`):**
-   - Rode a aba **Avaliação** (ou `manage.py benchmark`) com Qwen 3.5, Llama 3.2, Gemma 4, SmolLM3, Phi-4 Mini, Granite 4.2, Ministral 3 e LFM3 para comparar alucinação, score de qualidade, RAM e `tokens/s` com a mesma quantização.
+   - Rode a aba **Avaliação** (ou `manage.py benchmark`) com Qwen 3.5, Gemma 4 E2B, SmolLM3 3B e Phi-4 Mini para comparar alucinação, score de qualidade, RAM e `tokens/s` com a mesma quantização.
 5. **Experimento 3 — Escalonamento de threads (`n_threads`):**
    - Teste o mesmo modelo com `n_threads = 2`, `4` e `n_threads = núcleos físicos` para observar na tabela de histórico o ganho (ou saturação por largura de banda de memória) em `tokens/s`.
 

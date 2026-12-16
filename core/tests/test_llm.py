@@ -38,8 +38,12 @@ class LLMManagerTests(TestCase):
         self.assertIs(m1, m2)
 
     def test_catalogo_tem_varios_modelos_e_todos_usam_q4_k_m(self):
-        self.assertGreaterEqual(len(MODEL_PRESETS), 12)
+        self.assertEqual(len(MODEL_PRESETS), 7)
         self.assertIn(DEFAULT_PRESET_KEY, MODEL_PRESETS)
+        self.assertEqual(
+            sum(1 for key in MODEL_PRESETS if key.startswith("qwen3.5-")),
+            4,
+        )
         for key, preset in MODEL_PRESETS.items():
             with self.subTest(preset=key):
                 self.assertEqual(preset["quantization"], REQUIRED_QUANTIZATION)
